@@ -49,7 +49,7 @@ export function Payments({ accounts, csrf, userId, changed }: {accounts: Account
     setReview(draft);
   }
   const source = review && accounts.find(account => account.id === review.fromAccountId);
-  return <section aria-label="New transfer"><h2>New transfer</h2>
+  return <section id="transfer" aria-label="New transfer"><h2>New transfer</h2>
     {error && <p role="alert" className="error">{error}</p>}
     {receipt ? <><ReceiptView detail={receipt}/>{replay && <p role="status">This transfer was already recorded. No additional money moved.</p>}<button onClick={() => { setReceipt(null); setReplay(false); }}>Start another transfer</button></> :
       pending ? <><p role="status">A transfer request needs confirmation. Its original key is retained across reloads.</p><p>€{pending.draft.amount}</p><div className="actions"><button disabled={busy} onClick={check}>Check transfer</button><button disabled={busy} onClick={() => submit(pending, true)}>Retry safely</button></div></> :

@@ -38,8 +38,8 @@ public class TransferController {
         if(rows.isEmpty()) throw new ApiException(404,"NOT_FOUND","Transfer not found.");
         var row=rows.getFirst(); var result=view(row);
         result.put("originalTransferId",row.get("original_transfer_id"));
-        result.put("createdAt",row.get("created_at").toString());
-        result.put("postedAt",row.get("posted_at")==null?null:row.get("posted_at").toString());
+        result.put("createdAt",((java.sql.Timestamp)row.get("created_at")).toInstant().toString());
+        result.put("postedAt",row.get("posted_at")==null?null:((java.sql.Timestamp)row.get("posted_at")).toInstant().toString());
         result.put("reversals",jdbc.queryForList("SELECT id FROM transfers WHERE original_transfer_id=?",id));
         result.put("risk",jdbc.queryForList("SELECT result,score,reason_codes,rule_version FROM risk_assessments WHERE transfer_id=?",id));
         result.put("timeline",jdbc.queryForList("SELECT action,outcome,occurred_at FROM audit_events WHERE target=? ORDER BY occurred_at,id",id));

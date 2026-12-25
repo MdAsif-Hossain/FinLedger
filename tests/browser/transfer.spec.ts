@@ -54,3 +54,25 @@ test('analyst compares an independent statement and opens its mismatch', async (
   await expect(page.getByText('FL-102', {exact:true})).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('held payment requires an attributed analyst approval and linked reversal', async ({page}) => {
+  await page.goto('/');
+  await page.getByLabel('Local demo password').fill(process.env.DEMO_PASSWORD!);
+  await page.getByRole('button', {name:'Sign in', exact:true}).click();
+  await page.getByLabel('Amount in EUR').fill('500.00');
+  await page.getByRole('button', {name:'Review transfer', exact:true}).click();
+  await page.getByRole('button', {name:'Confirm transfer'}).click();
+  await expect(page.getByText('Pending review · no funds moved')).toBeVisible();
+  const reference = await page.locator('article .reference').innerText();
+  await page.getByRole('button', {name:'Sign out'}).click();
+  await page.getByLabel('Demo user').selectOption('sam');
+  await page.getByLabel('Local demo password').fill(process.env.DEMO_PASSWORD!);
+  await page.getByRole('button', {name:'Sign in', exact:true}).click();
+  await page.getByRole('button', {name:`Review ${reference}`, exact:true}).click();
+  await page.getByLabel('Confirm amount in EUR').fill('500.00');
+  await page.getByRole('button', {name:'Approve transfer'}).click();
+  await expect(page.getByText('Posted', {exact:true})).toBeVisible();
+  await page.getByRole('button', {name:'Reverse transfer', exact:true}).click();
+  await page.getByRole('button', {name:'Confirm full reversal'}).click();
+  await expect(page.getByText(`Corrects transfer ${reference.slice(3)}`)).toBeVisible();
+});

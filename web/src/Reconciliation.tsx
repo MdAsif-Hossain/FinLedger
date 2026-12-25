@@ -24,7 +24,7 @@ export function Reconciliation({csrf, inspect}: {csrf: string; inspect: (id: str
     } catch(e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
-  return <section><h2>Reconcile a statement</h2><p>Compare independent records. Importing a statement never changes balances.</p>
+  return <section id="reconciliation"><h2>Reconcile a statement</h2><p>Compare independent records. Importing a statement never changes balances.</p>
     <form onSubmit={upload}><label>Statement CSV<input name="file" type="file" accept=".csv,text/csv" required/></label>
       <label>Booking window start (UTC)<input name="start" type="date" defaultValue="2026-01-02" required/></label>
       <label>Booking window end, exclusive (UTC)<input name="end" type="date" defaultValue="2026-01-03" required/></label>

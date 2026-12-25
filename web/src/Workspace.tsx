@@ -1,10 +1,10 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Payments } from './Payments';
 import { Operations } from './Operations';
+import type { Account } from './api';
 
 type User = { id: string; login: string; role: 'CUSTOMER' | 'ANALYST' };
 type Session = { csrfToken: string; user: User | null };
-type Account = { id: string; alias: string; balance: string; currency: string };
 type Entry = { id: string; reference: string; amount: string; createdAt: string };
 type Page = { items: Entry[]; nextCursor: string };
 const money = (value: string) => `€${value}`;
@@ -54,9 +54,10 @@ export function Workspace() {
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
-  return <><header><strong>FinLedger</strong><span>Sandbox · simulated EUR</span>
+  return <><a className="skip" href="#main">Skip to content</a><header><strong>FinLedger</strong><span>Sandbox · simulated EUR</span>
     {session?.user && <div>{session.user.login} <button onClick={logout} disabled={busy}>Sign out</button></div>}</header>
-    <main>{error && <p role="alert" className="error">{error}</p>}
+    {session?.user && <nav className="sidebar" aria-label="Workspace">{session.user.role === 'CUSTOMER' ? <><a href="#overview">Overview</a><a href="#transfer">New transfer</a><a href="#activity">Activity</a></> : <><a href="#reviews">Reviews</a><a href="#reconciliation">Reconciliation</a><a href="#audit">Audit</a></>}</nav>}
+    <main id="main" className={session?.user ? 'signed-in' : ''}>{error && <p role="alert" className="error">{error}</p>}
       {!session ? <><p role="status">{error ? 'Connection unavailable' : 'Connecting…'}</p><button onClick={() => setAttempt(x => x + 1)}>Retry connection</button></> :
         !session.user ? <section><p className="eyebrow">Your local sandbox</p><h1>Sign in to FinLedger</h1>
           <p>Inspect accounts and follow the record of each simulated payment.</p>
@@ -64,7 +65,7 @@ export function Workspace() {
           <label>Local demo password<input name="password" type="password" required autoComplete="current-password" maxLength={72}/></label>
           <p>Use the generated DEMO_PASSWORD from your local configuration.</p><button disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button></form></section> :
           session.user.role === 'CUSTOMER' ? <Accounts key={session.user.id} onExpired={expire} csrf={session.csrfToken} userId={session.user.id}/> :
-            <Operations key={session.user.id} csrf={session.csrfToken}/>}
+            <Operations key={session.user.id} csrf={session.csrfToken} userId={session.user.id}/>}
     </main></>;
 }
 
@@ -99,7 +100,7 @@ function Accounts({ onExpired, csrf, userId }: { onExpired: () => void; csrf: st
     } catch (e) { setError((e as Error).message); }
     finally { setLoading(false); }
   }
-  return <><p className="eyebrow">Overview</p><h1>Your accounts</h1>
+  return <><p className="eyebrow" id="overview">Overview</p><h1>Your accounts</h1>
     {error && <p role="alert" className="error">{error}</p>}
     {loading && <p role="status">Loading…</p>}
     <div className="accounts">{accounts.map(account => <section key={account.id}><h2>{account.alias}</h2><p className="balance">{money(account.balance)}</p>
@@ -107,6 +108,7 @@ function Accounts({ onExpired, csrf, userId }: { onExpired: () => void; csrf: st
     {!loading && accounts.length === 0 && !error && <p>No customer accounts are available.</p>}
     <button disabled={loading} onClick={() => { setSelected(null); setAttempt(x => x + 1); }}>Refresh accounts</button>
     {accounts.length > 0 && <Payments accounts={accounts} csrf={csrf} userId={userId} changed={() => { setSelected(null); setAttempt(x => x + 1); }}/>}
+    <div id="activity">{!selected && <p>Select an account above to inspect its activity.</p>}</div>
     {selected && <section aria-label="Account activity"><h2>{selected.alias} activity</h2>
       {!loading && !entries.length && !error && <p>No activity yet.</p>}
       <ul className="activity">{entries.map(entry => <li key={entry.id}><div><strong>{entry.reference}</strong><br/><time>{new Date(entry.createdAt).toLocaleString('en-GB', { timeZone: 'UTC' })} UTC</time></div><span className="amount">{money(entry.amount)}</span></li>)}</ul>

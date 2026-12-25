@@ -11,7 +11,8 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 public class ApiErrors {
     @ExceptionHandler(ApiException.class)
     ResponseEntity<?> domain(ApiException ex) {
-        return ResponseEntity.status(ex.status).body(Map.of("status",ex.status,"code",ex.code,"detail",ex.getMessage(),"traceId",UUID.randomUUID()));
+        String trace=org.slf4j.MDC.get("traceId");
+        return ResponseEntity.status(ex.status).body(Map.of("status",ex.status,"code",ex.code,"detail",ex.getMessage(),"traceId",trace==null?UUID.randomUUID().toString():trace));
     }
     @ExceptionHandler({MethodArgumentTypeMismatchException.class, org.springframework.http.converter.HttpMessageNotReadableException.class})
     ResponseEntity<?> malformed(Exception ex) { return domain(new ApiException(400,"MALFORMED_REQUEST","Check the request format.")); }

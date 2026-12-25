@@ -1,0 +1,20 @@
+import { FormEvent, useState } from 'react';
+import { api } from './api';
+type Event = {id: string; actor: string; action: string; outcome: string; reference: string; occurred_at: string; trace_id: string};
+export function Audit() {
+  const [rows, setRows] = useState<Event[]>([]);
+  const [reference, setReference] = useState('');
+  const [error, setError] = useState('');
+  const [searched, setSearched] = useState(false);
+  const [offset, setOffset] = useState(0);
+  async function load(event?: FormEvent, next = 0) {
+    event?.preventDefault(); setError('');
+    try { setRows(await api<Event[]>(`/operations/audit?reference=${encodeURIComponent(reference)}&offset=${next}`)); setOffset(next); setSearched(true); }
+    catch(e) { setError((e as Error).message); }
+  }
+  return <section id="audit"><h2>Audit trail</h2><form onSubmit={load}><label>Transfer reference<input value={reference} onChange={event => setReference(event.target.value)} maxLength={80}/></label><button>Search audit</button></form>
+    {error && <p role="alert">{error}</p>}{searched && !rows.length && <p>No audit events match this search.</p>}
+    <ul className="activity">{rows.map(row => <li key={row.id}><div><strong>{row.action} · {row.outcome}</strong><p>{row.actor} · {new Date(row.occurred_at).toLocaleString('en-GB', {timeZone:'UTC'})} UTC</p><p className="reference">{row.reference}</p><details><summary>Correlation ID</summary>{row.trace_id}</details></div></li>)}</ul>
+    <div className="actions">{offset > 0 && <button onClick={() => load(undefined, Math.max(0, offset - 20))}>Previous events</button>}{rows.length === 20 && <button onClick={() => load(undefined, offset + 20)}>Next events</button>}</div>
+  </section>;
+}

@@ -116,7 +116,8 @@ public class TransferService {
         } catch(com.fasterxml.jackson.core.JsonProcessingException ex) { throw new IllegalStateException(ex); }
     }
     private void audit(UUID actor,String action,UUID target,String outcome,OffsetDateTime now) {
-        jdbc.update("INSERT INTO audit_events VALUES(?,?,?,?,?,?,?)",UUID.randomUUID(),actor,action,target,outcome,UUID.randomUUID(),now);
+        String trace=org.slf4j.MDC.get("traceId");
+        jdbc.update("INSERT INTO audit_events VALUES(?,?,?,?,?,?,?)",UUID.randomUUID(),actor,action,target,outcome,trace==null?UUID.randomUUID():UUID.fromString(trace),now);
     }
     static BigDecimal validate(Draft draft) {
         if(draft==null || draft.fromAccountId()==null || draft.toAccountId()==null || draft.amount()==null || !draft.amount().matches("(?:0|[1-9][0-9]{0,4})\\.[0-9]{2}"))
