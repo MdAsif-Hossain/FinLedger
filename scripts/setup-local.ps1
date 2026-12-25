@@ -9,7 +9,7 @@ function New-LocalSecret {
     return ([BitConverter]::ToString($bytes)).Replace('-', '').ToLowerInvariant()
 }
 $content = Get-Content (Join-Path $root '.env.example') -Raw
-foreach ($key in @('DB_PASSWORD', 'DB_MIGRATION_PASSWORD', 'RISK_TOKEN')) {
+foreach ($key in @('DB_PASSWORD', 'DB_MIGRATION_PASSWORD', 'RISK_TOKEN', 'DEMO_PASSWORD')) {
     $content = $content.Replace("$key=GENERATE_LOCALLY", "$key=$(New-LocalSecret)")
 }
 [IO.File]::WriteAllText($target, $content, (New-Object Text.UTF8Encoding($false)))

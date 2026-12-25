@@ -4,6 +4,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 
 @Configuration
 public class SecurityConfiguration {
@@ -11,8 +12,15 @@ public class SecurityConfiguration {
     SecurityFilterChain security(HttpSecurity http) throws Exception {
         return http.authorizeHttpRequests(auth -> auth
                 .requestMatchers("/", "/index.html", "/assets/**", "/api/v1/readiness",
-                        "/actuator/health/liveness", "/actuator/health/readiness").permitAll()
+                        "/actuator/health/liveness", "/actuator/health/readiness", "/api/v1/session").permitAll()
+                .requestMatchers("/api/v1/accounts", "/api/v1/accounts/**", "/api/v1/transfer-requests/**").hasRole("CUSTOMER")
+                .requestMatchers("/api/v1/operations/**").hasRole("ANALYST")
                 .anyRequest().denyAll())
+            .formLogin(form -> form.loginProcessingUrl("/api/v1/session")
+                .successHandler((req,res,auth) -> res.setStatus(204))
+                .failureHandler((req,res,ex) -> res.sendError(401)))
+            .logout(logout -> logout.logoutRequestMatcher(new AntPathRequestMatcher("/api/v1/session", "DELETE"))
+                .logoutSuccessHandler((req,res,auth) -> res.setStatus(204)).deleteCookies("JSESSIONID"))
             .exceptionHandling(errors -> errors.authenticationEntryPoint((req, res, ex) -> res.sendError(401)))
             .headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(
                 "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")))
