@@ -1,0 +1,27 @@
+name: Source verification
+# Manual until the repository owner verifies hosted Actions allowances.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.10'
+      - run: npm ci --ignore-scripts && npm run lint && npm test && npm run build
+        working-directory: web
+      - run: sh mvnw -B verify
+        working-directory: backend
+      - run: pip install --require-hashes -r requirements.lock && python -m ruff check . && python -m pytest
+        working-directory: risk-service

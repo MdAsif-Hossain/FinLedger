@@ -1,0 +1,59 @@
+name: finledger
+services:
+  db:
+    image: postgres:16.16-bookworm
+    environment:
+      POSTGRES_DB: finledger
+      POSTGRES_USER: finledger_owner
+      POSTGRES_PASSWORD: ${DB_MIGRATION_PASSWORD:?Run scripts/setup-local.ps1}
+      DB_PASSWORD: ${DB_PASSWORD:?Run scripts/setup-local.ps1}
+    volumes:
+      - ledger-data:/var/lib/postgresql/data
+      - ./infra/init-db.sh:/docker-entrypoint-initdb.d/01-app-role.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finledger_owner -d finledger"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [local]
+  risk:
+    build:
+      context: .
+      dockerfile: infra/risk.Dockerfile
+    environment:
+      RISK_TOKEN: ${RISK_TOKEN:?Run scripts/setup-local.ps1}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [local]
+  app:
+    build:
+      context: .
+      dockerfile: infra/app.Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      BIND_ADDRESS: 0.0.0.0
+      DB_URL: jdbc:postgresql://db:5432/finledger
+      DB_PASSWORD: ${DB_PASSWORD:?Run scripts/setup-local.ps1}
+      DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:?Run scripts/setup-local.ps1}
+      RISK_TOKEN: ${RISK_TOKEN:?Run scripts/setup-local.ps1}
+    ports: ["127.0.0.1:${PORT:-8080}:8080"]
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/api/v1/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
+    depends_on:
+      db:
+        condition: service_healthy
+      risk:
+        condition: service_healthy
+    networks: [local]
+volumes:
+  ledger-data:
+networks:
+  local:
+    internal: true

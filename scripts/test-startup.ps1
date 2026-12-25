@@ -1,0 +1,66 @@
+param([Parameter(Mandatory=$true)][string]$PostgresBin, [int]$DatabasePort = 55432, [int]$AppPort = 18080)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+$run = Join-Path $root ('.local/startup-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $run -Force | Out-Null
+$data = Join-Path $run 'data'
+$passwordFile = Join-Path $run 'password'
+function Check-Exit { if ($LASTEXITCODE -ne 0) { throw "Process failed: $LASTEXITCODE" } }
+function Start-Database {
+    $process = Start-Process "$PostgresBin/pg_ctl.exe" -ArgumentList @('-D', $data, '-l', "$run/postgres.log", '-o', "`"-p $DatabasePort -h 127.0.0.1`"", '-w', 'start') -WindowStyle Hidden -PassThru -Wait -RedirectStandardOutput "$run/pg-start.out" -RedirectStandardError "$run/pg-start.err"
+    if ($process.ExitCode -ne 0) { throw 'PostgreSQL failed to start; inspect private logs.' }
+}
+function New-Secret { return [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N') }
+$ownerPassword = New-Secret
+$appPassword = New-Secret
+[IO.File]::WriteAllText($passwordFile, $ownerPassword)
+$app = $null
+$started = $false
+try {
+    & "$PostgresBin/initdb.exe" -D $data -U finledger_owner -A scram-sha-256 --pwfile $passwordFile --encoding UTF8 --locale C | Out-Null
+    Check-Exit
+    Start-Database
+    $started = $true
+    $env:PGPASSWORD = $ownerPassword
+    & "$PostgresBin/createdb.exe" -h 127.0.0.1 -p $DatabasePort -U finledger_owner finledger
+    Check-Exit
+    "CREATE ROLE finledger_app LOGIN PASSWORD '$appPassword'; REVOKE CREATE ON SCHEMA public FROM PUBLIC; GRANT USAGE ON SCHEMA public TO finledger_app;" |
+        & "$PostgresBin/psql.exe" -h 127.0.0.1 -p $DatabasePort -U finledger_owner -d finledger -v ON_ERROR_STOP=1 | Out-Null
+    Check-Exit
+    $env:DB_URL = "jdbc:postgresql://localhost:$DatabasePort/finledger"
+    $env:DB_PASSWORD = $appPassword
+    $env:DB_MIGRATION_PASSWORD = $ownerPassword
+    $env:PORT = "$AppPort"
+    $app = Start-Process java -ArgumentList @('-jar', "$root/backend/target/finledger-0.1.0-SNAPSHOT.jar") -WindowStyle Hidden -PassThru -RedirectStandardOutput "$run/app.log" -RedirectStandardError "$run/app-error.log"
+    $ready = $false
+    for ($i = 0; $i -lt 60; $i++) {
+        if ($app.HasExited) { throw 'Application exited. Inspect private startup logs.' }
+        try {
+            $result = Invoke-RestMethod "http://127.0.0.1:$AppPort/api/v1/readiness"
+            if ($result.status -eq 'UP') { $ready = $true; break }
+        } catch { Start-Sleep -Milliseconds 500 }
+    }
+    if (!$ready) { throw 'Readiness did not become UP.' }
+    $page = Invoke-WebRequest "http://127.0.0.1:$AppPort/" -UseBasicParsing
+    if ($page.Content -notmatch '<div id="root">') { throw 'Packaged React shell missing.' }
+    $before = & "$PostgresBin/psql.exe" -h 127.0.0.1 -p $DatabasePort -U finledger_owner -d finledger -Atc 'SELECT installed_at FROM installation'
+    Check-Exit
+    & "$PostgresBin/pg_ctl.exe" -D $data -m fast -w stop | Out-Null
+    Check-Exit
+    $started = $false
+    try { Invoke-WebRequest "http://127.0.0.1:$AppPort/api/v1/readiness" -UseBasicParsing | Out-Null; throw 'Expected 503 during database outage.' }
+    catch { if ($null -eq $_.Exception.Response -or [int]$_.Exception.Response.StatusCode -ne 503) { throw } }
+    Start-Database
+    $started = $true
+    $result = Invoke-RestMethod "http://127.0.0.1:$AppPort/api/v1/readiness"
+    if ($result.status -ne 'UP') { throw 'Readiness failed to recover.' }
+    $after = & "$PostgresBin/psql.exe" -h 127.0.0.1 -p $DatabasePort -U finledger_owner -d finledger -Atc 'SELECT installed_at FROM installation'
+    Check-Exit
+    if ($before -ne $after) { throw 'Installation changed across restart.' }
+    Write-Host 'PASS T01 native: packaged shell, migration, database outage 503, recovery 200, preserved installation.'
+} finally {
+    if ($null -ne $app -and !$app.HasExited) { Stop-Process -Id $app.Id }
+    if ($started) { & "$PostgresBin/pg_ctl.exe" -D $data -m fast -w stop | Out-Null }
+    Remove-Item Env:PGPASSWORD,Env:DB_PASSWORD,Env:DB_MIGRATION_PASSWORD -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $passwordFile -ErrorAction SilentlyContinue
+}
