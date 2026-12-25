@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$PostgresBin, [int]$DatabasePort = 55432, [int]$AppPort = 18080, [switch]$Api, [switch]$Browser)
+param([Parameter(Mandatory=$true)][string]$PostgresBin, [int]$DatabasePort = 55432, [int]$AppPort = 18080, [switch]$Api, [switch]$Browser, [switch]$Money)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $run = Join-Path $root ('.local/startup-' + [Guid]::NewGuid().ToString('N'))
@@ -17,6 +17,7 @@ $ownerPassword = New-Secret
 $appPassword = New-Secret
 [IO.File]::WriteAllText($passwordFile, $ownerPassword)
 $app = $null
+$riskProcess = $null
 $started = $false
 try {
     & "$PostgresBin/initdb.exe" -D $data -U finledger_owner -A scram-sha-256 --pwfile $passwordFile --encoding UTF8 --locale C | Out-Null
@@ -24,6 +25,11 @@ try {
     Start-Database
     $started = $true
     $env:PGPASSWORD = $ownerPassword
+    $env:PGHOST = '127.0.0.1'
+    $env:PGPORT = "$DatabasePort"
+    $env:PGUSER = 'finledger_owner'
+    $env:PGDATABASE = 'finledger'
+    $env:POSTGRES_BIN = $PostgresBin
     & "$PostgresBin/createdb.exe" -h 127.0.0.1 -p $DatabasePort -U finledger_owner finledger
     Check-Exit
     "CREATE ROLE finledger_app LOGIN PASSWORD '$appPassword'; REVOKE CREATE ON SCHEMA public FROM PUBLIC; GRANT USAGE ON SCHEMA public TO finledger_app;" |
@@ -34,6 +40,11 @@ try {
     $env:DB_MIGRATION_PASSWORD = $ownerPassword
     $env:PORT = "$AppPort"
     $env:DEMO_PASSWORD = New-Secret
+    $env:RISK_TOKEN = New-Secret
+    $env:RISK_URL = 'http://127.0.0.1:18001'
+    $riskPython = (Get-Command python).Source
+    if (Test-Path "$root/.local/venv/Scripts/python.exe") { $riskPython = "$root/.local/venv/Scripts/python.exe" }
+    $riskProcess = Start-Process $riskPython -ArgumentList @('-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '18001') -WorkingDirectory "$root/risk-service" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$run/risk.log" -RedirectStandardError "$run/risk-error.log"
     $app = Start-Process java -ArgumentList @('-jar', "$root/backend/target/finledger-0.1.0-SNAPSHOT.jar") -WindowStyle Hidden -PassThru -RedirectStandardOutput "$run/app.log" -RedirectStandardError "$run/app-error.log"
     $ready = $false
     for ($i = 0; $i -lt 60; $i++) {
@@ -55,6 +66,11 @@ try {
         $env:TEST_BASE_URL = "http://127.0.0.1:$AppPort"
         Push-Location "$root/web"
         try { npx.cmd playwright test; Check-Exit } finally { Pop-Location }
+    }
+    if ($Money) {
+        $env:TEST_BASE_URL = "http://127.0.0.1:$AppPort"
+        python "$root/tests/api/test_transfers.py"
+        Check-Exit
     }
     $before = & "$PostgresBin/psql.exe" -h 127.0.0.1 -p $DatabasePort -U finledger_owner -d finledger -Atc 'SELECT installed_at FROM installation'
     Check-Exit
@@ -79,6 +95,7 @@ try {
     Write-Host 'PASS T01 native: packaged shell, migration, database outage 503, recovery 200, preserved installation.'
 } finally {
     if ($null -ne $app -and !$app.HasExited) { Stop-Process -Id $app.Id }
+    if ($null -ne $riskProcess -and !$riskProcess.HasExited) { Stop-Process -Id $riskProcess.Id }
     if ($started) { & "$PostgresBin/pg_ctl.exe" -D $data -m fast -w stop | Out-Null }
     Remove-Item Env:PGPASSWORD,Env:DB_PASSWORD,Env:DB_MIGRATION_PASSWORD,Env:DEMO_PASSWORD -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $passwordFile -ErrorAction SilentlyContinue

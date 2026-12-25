@@ -39,6 +39,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?Run scripts/setup-local.ps1}
       DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:?Run scripts/setup-local.ps1}
       DEMO_PASSWORD: ${DEMO_PASSWORD:?Run scripts/setup-local.ps1}
+      RISK_URL: http://risk:8000
       RISK_TOKEN: ${RISK_TOKEN:?Run scripts/setup-local.ps1}
     ports: ["127.0.0.1:${PORT:-8080}:8080"]
     healthcheck:

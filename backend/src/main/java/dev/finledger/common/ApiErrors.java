@@ -15,4 +15,6 @@ public class ApiErrors {
     }
     @ExceptionHandler({MethodArgumentTypeMismatchException.class, org.springframework.http.converter.HttpMessageNotReadableException.class})
     ResponseEntity<?> malformed(Exception ex) { return domain(new ApiException(400,"MALFORMED_REQUEST","Check the request format.")); }
+    @ExceptionHandler(org.springframework.dao.DataAccessException.class)
+    ResponseEntity<?> database(Exception ex) { return domain(new ApiException(503,"POSTING_UNAVAILABLE","The operation could not be completed. Retry safely with the same key.")); }
 }

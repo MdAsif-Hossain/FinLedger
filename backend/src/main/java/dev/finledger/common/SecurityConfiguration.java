@@ -14,6 +14,8 @@ public class SecurityConfiguration {
                         "/actuator/health/liveness", "/actuator/health/readiness", "/api/v1/session").permitAll()
                 .requestMatchers("/api/v1/accounts", "/api/v1/accounts/**", "/api/v1/transfer-requests/**").hasRole("CUSTOMER")
                 .requestMatchers("/api/v1/operations/**").hasRole("ANALYST")
+                .requestMatchers("/api/v1/transfers/*/decisions", "/api/v1/transfers/*/reversals").hasRole("ANALYST")
+                .requestMatchers("/api/v1/transfers", "/api/v1/transfers/*").authenticated()
                 .anyRequest().denyAll())
             .formLogin(form -> form.loginProcessingUrl("/api/v1/session")
                 .successHandler((req,res,auth) -> res.setStatus(204))
