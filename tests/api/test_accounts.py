@@ -16,13 +16,15 @@ class Browser:
         self.http = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
         self.csrf = ""
 
-    def call(self, path, method="GET", data=None, csrf=True):
+    def call(self, path, method="GET", data=None, csrf=True, key=None, json_body=False):
         headers = {}
         if csrf:
             headers["X-CSRF-TOKEN"] = self.csrf
+        if key is not None:
+            headers["Idempotency-Key"] = str(key)
         if data is not None:
-            data = urllib.parse.urlencode(data).encode()
-            headers["Content-Type"] = "application/x-www-form-urlencoded"
+            data = json.dumps(data).encode() if json_body else urllib.parse.urlencode(data).encode()
+            headers["Content-Type"] = "application/json" if json_body else "application/x-www-form-urlencoded"
         request = urllib.request.Request(BASE + path, data=data, headers=headers, method=method)
         try:
             response = self.http.open(request, timeout=10)

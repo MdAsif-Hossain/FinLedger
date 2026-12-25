@@ -1,4 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { Payments } from './Payments';
+import { Operations } from './Operations';
 
 type User = { id: string; login: string; role: 'CUSTOMER' | 'ANALYST' };
 type Session = { csrfToken: string; user: User | null };
@@ -61,12 +63,12 @@ export function Workspace() {
           <form onSubmit={login}><label>Demo user<select name="username"><option value="mina">Mina · customer</option><option value="leo">Leo · customer</option><option value="sam">Sam · operations</option><option value="alex">Alex · operations</option></select></label>
           <label>Local demo password<input name="password" type="password" required autoComplete="current-password" maxLength={72}/></label>
           <p>Use the generated DEMO_PASSWORD from your local configuration.</p><button disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button></form></section> :
-          session.user.role === 'CUSTOMER' ? <Accounts key={session.user.id} onExpired={expire}/> :
-            <section><h1>Operations workspace</h1><p>Review and reconciliation features are in development.</p></section>}
+          session.user.role === 'CUSTOMER' ? <Accounts key={session.user.id} onExpired={expire} csrf={session.csrfToken} userId={session.user.id}/> :
+            <Operations key={session.user.id} csrf={session.csrfToken}/>}
     </main></>;
 }
 
-function Accounts({ onExpired }: { onExpired: () => void }) {
+function Accounts({ onExpired, csrf, userId }: { onExpired: () => void; csrf: string; userId: string }) {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [selected, setSelected] = useState<Account | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -104,6 +106,7 @@ function Accounts({ onExpired }: { onExpired: () => void }) {
       <button disabled={loading} onClick={() => history(account)}>View {account.alias} activity</button></section>)}</div>
     {!loading && accounts.length === 0 && !error && <p>No customer accounts are available.</p>}
     <button disabled={loading} onClick={() => { setSelected(null); setAttempt(x => x + 1); }}>Refresh accounts</button>
+    {accounts.length > 0 && <Payments accounts={accounts} csrf={csrf} userId={userId} changed={() => { setSelected(null); setAttempt(x => x + 1); }}/>} 
     {selected && <section aria-label="Account activity"><h2>{selected.alias} activity</h2>
       {!loading && !entries.length && !error && <p>No activity yet.</p>}
       <ul className="activity">{entries.map(entry => <li key={entry.id}><div><strong>{entry.reference}</strong><br/><time>{new Date(entry.createdAt).toLocaleString('en-GB', { timeZone: 'UTC' })} UTC</time></div><span className="amount">{money(entry.amount)}</span></li>)}</ul>
