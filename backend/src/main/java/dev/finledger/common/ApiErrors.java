@@ -17,4 +17,6 @@ public class ApiErrors {
     ResponseEntity<?> malformed(Exception ex) { return domain(new ApiException(400,"MALFORMED_REQUEST","Check the request format.")); }
     @ExceptionHandler(org.springframework.dao.DataAccessException.class)
     ResponseEntity<?> database(Exception ex) { return domain(new ApiException(503,"POSTING_UNAVAILABLE","The operation could not be completed. Retry safely with the same key.")); }
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    ResponseEntity<?> oversized(Exception ex) { return domain(new ApiException(413,"FILE_TOO_LARGE","Maximum statement size is 1 MiB.")); }
 }

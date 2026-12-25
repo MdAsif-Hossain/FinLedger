@@ -3,6 +3,10 @@ spring:
     name: finledger
   profiles:
     default: local
+  servlet:
+    multipart:
+      max-file-size: 1MB
+      max-request-size: 2MB
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/finledger}
     username: ${DB_USER:finledger_app}

@@ -71,6 +71,8 @@ try {
         $env:TEST_BASE_URL = "http://127.0.0.1:$AppPort"
         python "$root/tests/api/test_transfers.py"
         Check-Exit
+        python "$root/tests/api/test_reconciliation.py"
+        Check-Exit
     }
     $before = & "$PostgresBin/psql.exe" -h 127.0.0.1 -p $DatabasePort -U finledger_owner -d finledger -Atc 'SELECT installed_at FROM installation'
     Check-Exit

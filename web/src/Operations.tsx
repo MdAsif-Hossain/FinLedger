@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, command, Detail, Receipt } from './api';
 import { ReceiptView } from './Payments';
+import { Reconciliation } from './Reconciliation';
 
 export function Operations({csrf}: {csrf: string}) {
   const [queue, setQueue] = useState<(Receipt & {reasonCodes: string})[]>([]);
@@ -46,5 +47,6 @@ export function Operations({csrf}: {csrf: string}) {
       {detail.status === 'POSTED' && !detail.originalTransferId && !detail.reversals.length && <>{confirmReverse ? <><p>Return the full €{detail.amount}. This creates a separate correction and preserves the original.</p><button disabled={busy} onClick={() => act('REVERSE')}>Confirm full reversal</button></> : <button disabled={busy} onClick={() => setConfirmReverse(true)}>Reverse transfer</button>}</>}
     </section>}
     <section><h2>Recent transfers</h2><ul className="activity">{transfers.map(item => <li key={item.id}><span>€{item.amount} · {item.status}</span><button disabled={busy} onClick={() => inspect(item.id)}>Open {item.reference}</button></li>)}</ul></section>
+    <Reconciliation csrf={csrf} inspect={inspect}/>
   </>;
 }

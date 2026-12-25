@@ -106,7 +106,7 @@ function Accounts({ onExpired, csrf, userId }: { onExpired: () => void; csrf: st
       <button disabled={loading} onClick={() => history(account)}>View {account.alias} activity</button></section>)}</div>
     {!loading && accounts.length === 0 && !error && <p>No customer accounts are available.</p>}
     <button disabled={loading} onClick={() => { setSelected(null); setAttempt(x => x + 1); }}>Refresh accounts</button>
-    {accounts.length > 0 && <Payments accounts={accounts} csrf={csrf} userId={userId} changed={() => { setSelected(null); setAttempt(x => x + 1); }}/>} 
+    {accounts.length > 0 && <Payments accounts={accounts} csrf={csrf} userId={userId} changed={() => { setSelected(null); setAttempt(x => x + 1); }}/>}
     {selected && <section aria-label="Account activity"><h2>{selected.alias} activity</h2>
       {!loading && !entries.length && !error && <p>No activity yet.</p>}
       <ul className="activity">{entries.map(entry => <li key={entry.id}><div><strong>{entry.reference}</strong><br/><time>{new Date(entry.createdAt).toLocaleString('en-GB', { timeZone: 'UTC' })} UTC</time></div><span className="amount">{money(entry.amount)}</span></li>)}</ul>
