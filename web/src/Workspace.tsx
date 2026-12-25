@@ -1,0 +1,112 @@
+import { FormEvent, useEffect, useState } from 'react';
+
+type User = { id: string; login: string; role: 'CUSTOMER' | 'ANALYST' };
+type Session = { csrfToken: string; user: User | null };
+type Account = { id: string; alias: string; balance: string; currency: string };
+type Entry = { id: string; reference: string; amount: string; createdAt: string };
+type Page = { items: Entry[]; nextCursor: string };
+const money = (value: string) => `€${value}`;
+
+export function Workspace() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/v1/session', { cache: 'no-store' }).then(async response => {
+      if (!response.ok) throw new Error('The server is unavailable. Try again.');
+      const data: Session = await response.json();
+      if (active) { setSession(data); setError(''); }
+    }).catch((e: Error) => { if (active) setError(e.message); });
+    return () => { active = false; };
+  }, [attempt]);
+  const refreshSession = async () => {
+    const response = await fetch('/api/v1/session', { cache: 'no-store' });
+    if (!response.ok) throw new Error('Unable to refresh your session. Reload to try again.');
+    setSession(await response.json());
+  };
+  const expire = () => { setSession(null); setError('Your session has expired. Sign in again.'); setAttempt(x => x + 1); };
+  async function login(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!session) return;
+    setBusy(true); setError('');
+    const form = new FormData(event.currentTarget);
+    try {
+      const response = await fetch('/api/v1/session', { method: 'POST', headers: { 'X-CSRF-TOKEN': session.csrfToken },
+        body: new URLSearchParams({ username: String(form.get('username')), password: String(form.get('password')) }) });
+      if (!response.ok) throw new Error(response.status === 401 ? 'The username or password is incorrect.' : 'Sign-in failed. Refresh and try again.');
+      await refreshSession();
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
+  async function logout() {
+    if (!session) return;
+    setBusy(true); setError('');
+    try {
+      const response = await fetch('/api/v1/session', { method: 'DELETE', headers: { 'X-CSRF-TOKEN': session.csrfToken } });
+      if (!response.ok) throw new Error('Sign-out could not be confirmed. Try again.');
+      sessionStorage.clear();
+      setSession(null);
+      await refreshSession();
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
+  return <><header><strong>FinLedger</strong><span>Sandbox · simulated EUR</span>
+    {session?.user && <div>{session.user.login} <button onClick={logout} disabled={busy}>Sign out</button></div>}</header>
+    <main>{error && <p role="alert" className="error">{error}</p>}
+      {!session ? <><p role="status">{error ? 'Connection unavailable' : 'Connecting…'}</p><button onClick={() => setAttempt(x => x + 1)}>Retry connection</button></> :
+        !session.user ? <section><p className="eyebrow">Your local sandbox</p><h1>Sign in to FinLedger</h1>
+          <p>Inspect accounts and follow the record of each simulated payment.</p>
+          <form onSubmit={login}><label>Demo user<select name="username"><option value="mina">Mina · customer</option><option value="leo">Leo · customer</option><option value="sam">Sam · operations</option><option value="alex">Alex · operations</option></select></label>
+          <label>Local demo password<input name="password" type="password" required autoComplete="current-password" maxLength={72}/></label>
+          <p>Use the generated DEMO_PASSWORD from your local configuration.</p><button disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button></form></section> :
+          session.user.role === 'CUSTOMER' ? <Accounts key={session.user.id} onExpired={expire}/> :
+            <section><h1>Operations workspace</h1><p>Review and reconciliation features are in development.</p></section>}
+    </main></>;
+}
+
+function Accounts({ onExpired }: { onExpired: () => void }) {
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [selected, setSelected] = useState<Account | null>(null);
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [cursor, setCursor] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setLoading(true); setError('');
+    fetch('/api/v1/accounts', { cache: 'no-store' }).then(async response => {
+      if (response.status === 401) { if (active) onExpired(); return; }
+      if (!response.ok) throw new Error('Accounts could not be loaded. Try again.');
+      const data: Account[] = await response.json();
+      if (active) setAccounts(data);
+    }).catch((e: Error) => { if (active) setError(e.message); }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [attempt]);
+  async function history(account: Account, next = '') {
+    setSelected(account); setLoading(true); setError('');
+    if (!next) setEntries([]);
+    try {
+      const response = await fetch(`/api/v1/accounts/${account.id}/entries?limit=20${next ? `&cursor=${encodeURIComponent(next)}` : ''}`, { cache: 'no-store' });
+      if (response.status === 401) { onExpired(); return; }
+      if (!response.ok) throw new Error('Activity could not be loaded. Select the account to retry.');
+      const page: Page = await response.json();
+      setEntries(previous => next ? [...previous, ...page.items] : page.items); setCursor(page.nextCursor);
+    } catch (e) { setError((e as Error).message); }
+    finally { setLoading(false); }
+  }
+  return <><p className="eyebrow">Overview</p><h1>Your accounts</h1>
+    {error && <p role="alert" className="error">{error}</p>}
+    {loading && <p role="status">Loading…</p>}
+    <div className="accounts">{accounts.map(account => <section key={account.id}><h2>{account.alias}</h2><p className="balance">{money(account.balance)}</p>
+      <button disabled={loading} onClick={() => history(account)}>View {account.alias} activity</button></section>)}</div>
+    {!loading && accounts.length === 0 && !error && <p>No customer accounts are available.</p>}
+    <button disabled={loading} onClick={() => { setSelected(null); setAttempt(x => x + 1); }}>Refresh accounts</button>
+    {selected && <section aria-label="Account activity"><h2>{selected.alias} activity</h2>
+      {!loading && !entries.length && !error && <p>No activity yet.</p>}
+      <ul className="activity">{entries.map(entry => <li key={entry.id}><div><strong>{entry.reference}</strong><br/><time>{new Date(entry.createdAt).toLocaleString('en-GB', { timeZone: 'UTC' })} UTC</time></div><span className="amount">{money(entry.amount)}</span></li>)}</ul>
+      {cursor && <button disabled={loading} onClick={() => history(selected, cursor)}>Load more activity</button>}
+    </section>}</>;
+}

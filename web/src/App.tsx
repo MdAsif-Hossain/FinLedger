@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
+import { Workspace } from './Workspace';
 
-export function App() {
+export function App() { return <Workspace/>; }
+
+export function Readiness() {
   const [status, setStatus] = useState<'loading' | 'UP' | 'DOWN'>('loading');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {

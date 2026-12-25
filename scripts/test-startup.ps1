@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$PostgresBin, [int]$DatabasePort = 55432, [int]$AppPort = 18080, [switch]$Api)
+param([Parameter(Mandatory=$true)][string]$PostgresBin, [int]$DatabasePort = 55432, [int]$AppPort = 18080, [switch]$Api, [switch]$Browser)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $run = Join-Path $root ('.local/startup-' + [Guid]::NewGuid().ToString('N'))
@@ -50,6 +50,11 @@ try {
         $env:TEST_BASE_URL = "http://127.0.0.1:$AppPort"
         python "$root/tests/api/test_accounts.py"
         Check-Exit
+    }
+    if ($Browser) {
+        $env:TEST_BASE_URL = "http://127.0.0.1:$AppPort"
+        Push-Location "$root/web"
+        try { npx.cmd playwright test; Check-Exit } finally { Pop-Location }
     }
     $before = & "$PostgresBin/psql.exe" -h 127.0.0.1 -p $DatabasePort -U finledger_owner -d finledger -Atc 'SELECT installed_at FROM installation'
     Check-Exit

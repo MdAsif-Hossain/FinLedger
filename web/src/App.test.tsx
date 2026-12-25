@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { App } from './App';
+import { Readiness as App } from './App';
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 test('renders real readiness and recovers after an unavailable response', async () => {
   const fetcher = vi.fn().mockResolvedValueOnce({ok: false, json: async () => ({status:'DOWN'})})

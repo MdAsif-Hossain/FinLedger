@@ -4,7 +4,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 
 @Configuration
 public class SecurityConfiguration {
@@ -18,10 +17,11 @@ public class SecurityConfiguration {
                 .anyRequest().denyAll())
             .formLogin(form -> form.loginProcessingUrl("/api/v1/session")
                 .successHandler((req,res,auth) -> res.setStatus(204))
-                .failureHandler((req,res,ex) -> res.sendError(401)))
-            .logout(logout -> logout.logoutRequestMatcher(new AntPathRequestMatcher("/api/v1/session", "DELETE"))
+                .failureHandler((req,res,ex) -> res.setStatus(401)))
+            .logout(logout -> logout.logoutRequestMatcher(req -> "DELETE".equals(req.getMethod()) && "/api/v1/session".equals(req.getServletPath()))
                 .logoutSuccessHandler((req,res,auth) -> res.setStatus(204)).deleteCookies("JSESSIONID"))
-            .exceptionHandling(errors -> errors.authenticationEntryPoint((req, res, ex) -> res.sendError(401)))
+            .exceptionHandling(errors -> errors.authenticationEntryPoint((req, res, ex) -> res.setStatus(401))
+                .accessDeniedHandler((req,res,ex) -> res.setStatus(403)))
             .headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(
                 "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")))
             .build();
