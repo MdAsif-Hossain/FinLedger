@@ -12,12 +12,12 @@ MINA = "00000000-0000-4000-8000-000000000001"
 FUNDING = "10000000-0000-4000-8000-000000000000"
 
 
-def sql(statement, app=False, check=True):
+def sql(statement, app=False, check=True, timeout=60):
     env = os.environ.copy()
     if app:
         env.update(PGUSER="finledger_app", PGPASSWORD=env["DB_PASSWORD"])
     result = subprocess.run([os.path.join(env["POSTGRES_BIN"], "psql.exe"), "-X", "-At", "-v", "ON_ERROR_STOP=1", "-c", statement],
-                            capture_output=True, text=True, timeout=60, env=env)
+                            capture_output=True, text=True, timeout=timeout, env=env)
     if check and result.returncode:
         raise AssertionError(result.stderr)
     return result
