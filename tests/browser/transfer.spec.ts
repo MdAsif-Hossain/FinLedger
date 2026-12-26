@@ -84,14 +84,32 @@ test('held payment requires an attributed analyst approval and linked reversal',
   await page.getByRole('button', {name:'Confirm transfer'}).click();
   await expect(page.getByText('Pending review · no funds moved')).toBeVisible();
   const reference = await page.locator('article .reference').innerText();
+  const history = page.getByRole('region', {name:'Transfer history'});
+  await history.getByLabel('Transfer status').selectOption('PENDING_REVIEW');
+  await history.getByRole('button', {name:'Filter transfers'}).click();
+  await history.getByRole('button', {name:`Open ${reference}`, exact:true}).click();
+  await expect(history.getByRole('article')).toContainText('Pending review');
+  await history.getByRole('button', {name:'Back to transfer history'}).click();
+  await expect(history.getByLabel('Transfer status')).toHaveValue('PENDING_REVIEW');
   await page.getByRole('button', {name:'Sign out'}).click();
   await page.getByLabel('Demo user').selectOption('sam');
   await page.getByLabel('Local demo password').fill(process.env.DEMO_PASSWORD!);
   await page.getByRole('button', {name:'Sign in', exact:true}).click();
   await page.getByRole('button', {name:`Review ${reference}`, exact:true}).click();
   await page.getByLabel('Confirm amount in EUR').fill('500.00');
+  let dropDecision = true;
+  await page.route('**/api/v1/transfers/*/decisions', async route => {
+    if (!dropDecision) { await route.continue(); return; }
+    dropDecision = false;
+    const response = await route.fetch();
+    expect(response.status()).toBe(200);
+    await route.abort('failed');
+  });
   await page.getByRole('button', {name:'Approve transfer'}).click();
-  await expect(page.getByText('Posted', {exact:true})).toBeVisible();
+  await expect(page.getByRole('button', {name:'Retry operation safely'})).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', {name:'Retry operation safely'}).click();
+  await expect(page.getByRole('article', {name:'Transfer receipt'}).getByText('Posted', {exact:true})).toBeVisible();
   await page.getByRole('button', {name:'Reverse transfer', exact:true}).click();
   await page.getByRole('button', {name:'Confirm full reversal'}).click();
   await expect(page.getByText(`Corrects transfer ${reference.slice(3)}`)).toBeVisible();

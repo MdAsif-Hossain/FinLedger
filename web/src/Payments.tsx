@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Account, api, ApiError, command, Detail, Receipt } from './api';
+import { formatCents } from './money';
 type Draft = { fromAccountId: string; toAccountId: string; amount: string; currency: 'EUR' };
 type Pending = { key: string; draft: Draft };
 const cents = (amount: string) => BigInt(amount.replace('.', ''));
@@ -68,7 +69,7 @@ export function Payments({ accounts, csrf, userId, changed }: {accounts: Account
     {receipt ? <><ReceiptView detail={receipt} onOpen={openLinked} busy={busy}/>{replay && <p role="status">This transfer was already recorded. No additional money moved.</p>}<button disabled={busy} onClick={() => { setReceipt(null); setReplay(false); sessionStorage.removeItem(`${storage}:receipt`); }}>Start another transfer</button></> :
       pending ? <><p role="status">A transfer request needs confirmation. Its original key is retained across reloads.</p><p>€{pending.draft.amount}</p><div className="actions"><button disabled={busy} onClick={check}>Check transfer</button><button disabled={busy} onClick={() => submit(pending, true)}>Retry safely</button></div></> :
       review ? <><h3>Review transfer</h3><p>€{review.amount} from {source?.alias} to {accounts.find(a => a.id === review.toAccountId)?.alias}.</p>
-        {source && <p>Balance after posting: €{((cents(source.balance) - cents(review.amount)) / 100n).toString()}.{((cents(source.balance) - cents(review.amount)) % 100n).toString().padStart(2, '0')} (subject to server validation)</p>}
+        {source && <p>Balance after posting: €{formatCents(cents(source.balance) - cents(review.amount))} (subject to server validation)</p>}
         <div className="actions"><button disabled={busy} onClick={() => submit({key: crypto.randomUUID(), draft: review})}>Confirm transfer</button><button disabled={busy} onClick={() => setReview(null)}>Edit transfer</button></div></> :
       <form onSubmit={prepare}><label>From account<select name="from">{accounts.map(a => <option key={a.id} value={a.id}>{a.alias} · €{a.balance}</option>)}</select></label>
         <label>To account<select name="to" defaultValue={accounts[1]?.id}>{accounts.map(a => <option key={a.id} value={a.id}>{a.alias}</option>)}</select></label>

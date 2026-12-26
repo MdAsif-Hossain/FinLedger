@@ -46,4 +46,9 @@ test('sign-in is keyboard operable and has no horizontal overflow', async ({ pag
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
+  await page.evaluate(() => { document.documentElement.style.zoom = '2'; });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', {name:'Review transfer', exact:true}).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('button', {name:'Review transfer', exact:true})).toBeVisible();
+  await page.evaluate(() => { document.documentElement.style.zoom = ''; });
 });

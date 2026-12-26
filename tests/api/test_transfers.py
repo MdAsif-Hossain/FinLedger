@@ -175,6 +175,63 @@ class TransferTests(unittest.TestCase):
                             lambda: alex.call(path, "POST", {"decision": "REJECT", "reasonCode": "REVIEW_DECLINED", "confirmedAmount": "500.00"}, key=uuid.uuid4(), json_body=True)])
             self.assertEqual(sorted(result[0] for result in results), [200, 409], results)
 
+    def test_locked_account_times_out_then_same_key_recovers(self):
+        import time
+        env = os.environ.copy()
+        name = 'finledger_lock_' + uuid.uuid4().hex
+        env['PGAPPNAME'] = name
+        statement = f"BEGIN; SELECT id FROM accounts WHERE id='{self.a}' FOR UPDATE; SELECT pg_sleep(20); ROLLBACK;"
+        process = subprocess.Popen([os.path.join(env['POSTGRES_BIN'], 'psql.exe'), '-X', '-v', 'ON_ERROR_STOP=1', '-c', statement],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+        key = uuid.uuid4()
+        try:
+            deadline = time.monotonic() + 10
+            while sql(f"SELECT count(*) FROM pg_stat_activity WHERE application_name='{name}' AND wait_event='PgSleep'").stdout.strip() != '1':
+                if time.monotonic() > deadline:
+                    self.fail('Lock holder did not become ready')
+                time.sleep(.05)
+            started = time.monotonic()
+            status, result = transfer(self.mina, self.a, self.b, key=key)
+            self.assertEqual(status, 503, result)
+            self.assertLess(time.monotonic() - started, 10)
+            self.assertEqual(balance(self.a), '1000.00')
+        finally:
+            sql(f"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name='{name}'")
+            process.wait(timeout=5)
+        self.assertEqual(transfer(self.mina, self.a, self.b, key=key)[0], 201)
+        self.assertEqual(balance(self.a), '925.00')
+
+    def test_transfer_history_filters_cursor_and_ownership(self):
+        from datetime import datetime, timezone
+        from urllib.parse import quote
+        ids = []
+        for _ in range(5):
+            status, item = transfer(self.mina, self.a, self.b, '1.00')
+            self.assertEqual(status, 201)
+            ids.append(item['id'])
+        status, held = transfer(self.mina, self.a, self.b, '500.00')
+        self.assertEqual(status, 202)
+        today = datetime.now(timezone.utc).date()
+        route = f'/api/v1/transfers?status=PENDING_REVIEW&from={today}&to={today}'
+        status, items = self.mina.call(route)
+        self.assertEqual(status, 200)
+        self.assertIn(held['id'], [item['id'] for item in items])
+        self.assertTrue(all(item['status'] == 'PENDING_REVIEW' for item in items))
+        self.assertNotIn(held['id'], [item['id'] for item in browser('leo').call(route)[1]])
+        seen, cursor = [], ''
+        for _ in range(100):
+            query = '&cursor=' + quote(cursor) if cursor else ''
+            status, items = self.mina.call('/api/v1/transfers?status=POSTED&limit=3' + query)
+            self.assertEqual(status, 200)
+            seen.extend(item['id'] for item in items)
+            if len(items) < 3:
+                break
+            cursor = items[-1]['createdAt'] + '~' + items[-1]['id']
+        self.assertEqual(len(seen), len(set(seen)))
+        self.assertTrue(set(ids).issubset(seen))
+        for query in ['status=INVALID', 'cursor=bad', 'from=bad', 'from=2026-12-02&to=2026-12-01']:
+            self.assertEqual(self.mina.call('/api/v1/transfers?' + query)[0], 400)
+
     def test_activity_dates_receipts_and_access(self):
         from datetime import datetime, timezone, timedelta
         status, receipt = transfer(self.mina, self.a, self.b, "1.00")

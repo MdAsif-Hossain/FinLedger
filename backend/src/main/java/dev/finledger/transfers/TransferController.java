@@ -46,9 +46,24 @@ public class TransferController {
         result.put("timeline",jdbc.queryForList("SELECT action,outcome,occurred_at FROM audit_events WHERE target=? ORDER BY occurred_at,id",id));
         return result;
     }
-    @GetMapping("/transfers") List<Map<String,Object>> transfers(@AuthenticationPrincipal Actor actor,@RequestParam(defaultValue="20") int limit) {
+    @GetMapping("/transfers") List<Map<String,Object>> transfers(@AuthenticationPrincipal Actor actor,@RequestParam(defaultValue="20") int limit,
+            @RequestParam(defaultValue="") String status,@RequestParam(required=false) String from,@RequestParam(required=false) String to,
+            @RequestParam(required=false) String cursor) {
         limit(limit);
-        return jdbc.query("SELECT t.* FROM transfers t JOIN accounts a ON a.id=t.sender WHERE (? OR a.owner_id=?) ORDER BY t.created_at DESC,t.id DESC LIMIT ?",(rs,n)->view(Map.of("id",rs.getObject("id"),"public_reference",rs.getString("public_reference"),"status",rs.getString("status"),"amount",rs.getBigDecimal("amount"))),"ANALYST".equals(actor.role()),actor.id(),limit);
+        if(!Set.of("","POSTED","PENDING_REVIEW","REJECTED").contains(status)) throw new ApiException(400,"INVALID_STATUS","Choose a valid transfer status.");
+        java.time.OffsetDateTime start=java.time.OffsetDateTime.parse("0001-01-01T00:00:00Z"),end=java.time.OffsetDateTime.parse("9999-12-31T00:00:00Z"),before=end;
+        UUID beforeId=UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff");
+        try {
+            if(from!=null) start=java.time.LocalDate.parse(from).atStartOfDay().atOffset(java.time.ZoneOffset.UTC);
+            if(to!=null) end=java.time.LocalDate.parse(to).plusDays(1).atStartOfDay().atOffset(java.time.ZoneOffset.UTC);
+            if(!start.isBefore(end) || start.getYear()<1 || end.getYear()>9999) throw new IllegalArgumentException();
+        } catch(java.time.DateTimeException | IllegalArgumentException ex) { throw new ApiException(400,"INVALID_DATE_RANGE","Use valid UTC dates with the start on or before the end."); }
+        if(cursor!=null) try { String[] parts=cursor.split("~"); if(parts.length!=2) throw new IllegalArgumentException(); before=java.time.OffsetDateTime.parse(parts[0]); beforeId=UUID.fromString(parts[1]); }
+        catch(java.time.DateTimeException | IllegalArgumentException ex) { throw new ApiException(400,"INVALID_CURSOR","Invalid transfer cursor."); }
+        return jdbc.query("SELECT t.* FROM transfers t JOIN accounts a ON a.id=t.sender WHERE (? OR a.owner_id=?) AND (?='' OR t.status=?) AND t.created_at>=? AND t.created_at<? AND (t.created_at,t.id)<(?,?) ORDER BY t.created_at DESC,t.id DESC LIMIT ?",(rs,n)->{
+            var item=view(Map.of("id",rs.getObject("id"),"public_reference",rs.getString("public_reference"),"status",rs.getString("status"),"amount",rs.getBigDecimal("amount")));
+            item.put("createdAt",rs.getObject("created_at",java.time.OffsetDateTime.class).toString()); return item;
+        },"ANALYST".equals(actor.role()),actor.id(),status,status,start,end,before,beforeId,limit);
     }
     @GetMapping("/operations/reviews") List<Map<String,Object>> reviews(@RequestParam(defaultValue="20") int limit) {
         limit(limit);

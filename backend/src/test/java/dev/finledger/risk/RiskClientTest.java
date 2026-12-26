@@ -20,9 +20,12 @@ class RiskClientTest {
                     byte[] bytes=body.getBytes(StandardCharsets.UTF_8); exchange.sendResponseHeaders(200,bytes.length);
                     try(var out=exchange.getResponseBody()) { out.write(bytes); }
                 }); server.start();
-                var client=new RiskClient("http://127.0.0.1:"+server.getAddress().getPort(),"test-token",new ObjectMapper());
+                var meters=new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+                var client=new RiskClient("http://127.0.0.1:"+server.getAddress().getPort(),"test-token",new ObjectMapper(),meters);
                 var result=client.score(new BigDecimal("75.00"),0);
                 assertThat(result.result()).isEqualTo("UNAVAILABLE"); assertThat(result.held()).isTrue();
+                assertThat(meters.get("finledger.risk.unavailable").counter().count()).isEqualTo(1);
+                assertThat(meters.get("finledger.risk.latency").timer().count()).isEqualTo(1);
             } finally { server.stop(0); }
         }
     }

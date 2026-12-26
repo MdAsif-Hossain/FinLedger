@@ -3,6 +3,7 @@ import { api, ApiError, command, Detail, Receipt } from './api';
 import { ReceiptView } from './Payments';
 import { Reconciliation } from './Reconciliation';
 import { Audit } from './Audit';
+import { TransferHistory } from './TransferHistory';
 
 type PendingOperation = {path: string; body: Record<string, string>; key: string};
 export function Operations({csrf, userId}: {csrf: string; userId: string}) {
@@ -11,7 +12,8 @@ export function Operations({csrf, userId}: {csrf: string; userId: string}) {
     try { return JSON.parse(sessionStorage.getItem(storage) ?? 'null') as PendingOperation | null; } catch { return null; }
   });
   const [queue, setQueue] = useState<(Receipt & {reasonCodes: string})[]>([]);
-  const [transfers, setTransfers] = useState<Receipt[]>([]);
+  const [queueLoading, setQueueLoading] = useState(true);
+  const [metrics, setMetrics] = useState<{reviewBacklog: number; riskUnavailable: number; reconciliationExceptions: number} | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('REVIEW_ACCEPTED');
@@ -21,13 +23,15 @@ export function Operations({csrf, userId}: {csrf: string; userId: string}) {
   const [confirmReverse, setConfirmReverse] = useState(false);
   useEffect(() => {
     let active = true;
-    Promise.all([api<(Receipt & {reasonCodes: string})[]>('/operations/reviews'), api<Receipt[]>('/transfers')])
-      .then(([reviews, recent]) => { if (active) { setQueue(reviews); setTransfers(recent); } })
-      .catch((e: Error) => { if (active) setError(e.message); });
+    setQueueLoading(true);
+    Promise.all([api<(Receipt & {reasonCodes: string})[]>('/operations/reviews'), api<{reviewBacklog:number; riskUnavailable:number; reconciliationExceptions:number}>('/operations/metrics')])
+      .then(([reviews, currentMetrics]) => { if (active) { setQueue(reviews); setMetrics(currentMetrics); } })
+      .catch((e: Error) => { if (active) setError(e.message); })
+      .finally(() => { if(active) setQueueLoading(false); });
     return () => { active = false; };
   }, [attempt]);
   async function inspect(id: string) {
-    setError(''); setBusy(true); setConfirmReverse(false); setAmount('');
+    setError(''); setBusy(true); setDetail(null); setConfirmReverse(false); setAmount('');
     try { setDetail(await api<Detail>(`/transfers/${id}`)); } catch(e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -53,17 +57,18 @@ export function Operations({csrf, userId}: {csrf: string; userId: string}) {
   }
   return <><p className="eyebrow">Operations</p><h1>Review and investigate</h1>{error && <p role="alert" className="error">{error}</p>}
     {pending && <section><p role="status">An operation needs confirmation. Its original key is retained.</p><button disabled={busy} onClick={() => perform(pending)}>Retry operation safely</button></section>}
-    <button disabled={busy} onClick={() => setAttempt(x => x + 1)}>Refresh operations</button>
-    <section id="reviews"><h2>Pending review</h2>{!queue.length && <p>No transfers are waiting for review.</p>}
+    <button disabled={busy || queueLoading} onClick={() => {setError(''); setAttempt(x => x + 1);}}>Refresh operations</button>
+    {metrics && <section aria-label="Operational counts"><h2>Operational counts</h2><dl><dt>Awaiting review</dt><dd>{metrics.reviewBacklog}</dd><dt>Unavailable risk assessments recorded</dt><dd>{metrics.riskUnavailable}</dd><dt>Statement exceptions recorded</dt><dd>{metrics.reconciliationExceptions}</dd></dl><p>Database counts at the last refresh. Historical counts include resolved cases.</p></section>}
+    <section id="reviews"><h2>Pending review</h2>{queueLoading && <p role="status">Loading review queue…</p>}{!queueLoading && !queue.length && !error && <p>No transfers are waiting for review.</p>}
       <ul className="activity">{queue.map(item => <li key={item.id}><div><strong>€{item.amount}</strong><p>{item.reasonCodes}</p></div><button disabled={busy} onClick={() => inspect(item.id)}>Review {item.reference}</button></li>)}</ul>
     </section>
     {detail && <section><ReceiptView detail={detail} onOpen={inspect} busy={busy}/>
       {detail.status === 'PENDING_REVIEW' && <><label>Confirm amount in EUR<input value={amount} onChange={e => setAmount(e.target.value)} inputMode="decimal"/></label>
         <label>Reason<select value={reason} onChange={e => setReason(e.target.value)}><option>REVIEW_ACCEPTED</option><option>REVIEW_DECLINED</option><option>CUSTOMER_REQUEST</option></select></label>
-        <div className="actions"><button disabled={busy || amount !== detail.amount} onClick={() => act('APPROVE')}>Approve transfer</button><button disabled={busy || amount !== detail.amount} onClick={() => act('REJECT')}>Reject transfer</button></div></>}
+        <div className="actions"><button disabled={busy || amount !== detail.amount || reason === 'REVIEW_DECLINED'} onClick={() => act('APPROVE')}>Approve transfer</button><button disabled={busy || amount !== detail.amount || reason === 'REVIEW_ACCEPTED'} onClick={() => act('REJECT')}>Reject transfer</button></div></>}
       {detail.status === 'POSTED' && !detail.originalTransferId && !detail.reversals.length && <>{confirmReverse ? <><p>Return the full €{detail.amount}. This creates a separate correction and preserves the original.</p><button disabled={busy} onClick={() => act('REVERSE')}>Confirm full reversal</button></> : <button disabled={busy} onClick={() => setConfirmReverse(true)}>Reverse transfer</button>}</>}
     </section>}
-    <section><h2>Recent transfers</h2><ul className="activity">{transfers.map(item => <li key={item.id}><span>€{item.amount} · {item.status}</span><button disabled={busy} onClick={() => inspect(item.id)}>Open {item.reference}</button></li>)}</ul></section>
+    <TransferHistory refresh={attempt} onOpen={inspect}/>
     <Reconciliation csrf={csrf} inspect={inspect}/>
     <Audit/>
   </>;

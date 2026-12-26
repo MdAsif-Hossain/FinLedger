@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Payments, ReceiptView } from './Payments';
 import { Operations } from './Operations';
+import { TransferHistory } from './TransferHistory';
 import { api, type Account, type Detail } from './api';
 import type { components } from './generated/api';
 
@@ -127,6 +128,7 @@ function Accounts({ onExpired, csrf, userId }: { onExpired: () => void; csrf: st
     {!loading && accounts.length === 0 && !error && <p>No customer accounts are available.</p>}
     <button disabled={loading} onClick={() => { setSelected(null); setAttempt(x => x + 1); }}>Refresh accounts</button>
     {accounts.length > 0 && <Payments accounts={accounts} csrf={csrf} userId={userId} changed={() => { setSelected(null); setAttempt(x => x + 1); }}/>}
+    <TransferHistory refresh={attempt}/>
     <div id="activity">{!selected && <p>Select an account above to inspect its activity.</p>}</div>
     {selected && <section aria-label="Account activity"><h2 ref={activityHeading} tabIndex={-1}>{selected.alias} activity</h2>
       <form onSubmit={event => { event.preventDefault(); const data = new FormData(event.currentTarget); const range = {from: String(data.get('from')), to: String(data.get('to'))}; setDates(range); setReceipt(null); void history(selected, '', range); }}>

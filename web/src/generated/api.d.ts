@@ -393,6 +393,18 @@ export interface components {
             riskUnavailable: number;
             reconciliationExceptions: number;
         };
+        TransferListItem: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            /** @enum {string} */
+            status: "POSTED" | "PENDING_REVIEW" | "REJECTED";
+            amount: string;
+            /** @enum {string} */
+            currency: "EUR";
+            /** Format: date-time */
+            createdAt: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -566,6 +578,15 @@ export interface operations {
             };
             /** @description Request failed */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content-Length required for bounded command bodies */
+            411: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1030,6 +1051,10 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                from?: string;
+                to?: string;
+                cursor?: string;
+                status?: "POSTED" | "PENDING_REVIEW" | "REJECTED";
             };
             header?: never;
             path?: never;
@@ -1043,7 +1068,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Receipt"][];
+                    "application/json": components["schemas"]["TransferListItem"][];
                 };
             };
             /** @description Request failed */
@@ -1201,6 +1226,15 @@ export interface operations {
             };
             /** @description Request failed */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content-Length required for bounded command bodies */
+            411: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1421,6 +1455,15 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
+            /** @description Content-Length required for bounded command bodies */
+            411: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Request failed */
             413: {
                 headers: {
@@ -1524,6 +1567,15 @@ export interface operations {
             };
             /** @description Request failed */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content-Length required for bounded command bodies */
+            411: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1850,6 +1902,15 @@ export interface operations {
             };
             /** @description Request failed */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content-Length required for bounded command bodies */
+            411: {
                 headers: {
                     [name: string]: unknown;
                 };

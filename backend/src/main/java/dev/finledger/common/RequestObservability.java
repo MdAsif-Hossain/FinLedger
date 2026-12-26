@@ -32,6 +32,7 @@ public class RequestObservability extends OncePerRequestFilter {
         long start=System.nanoTime(); Timer.Sample sample=Timer.start(meters);
         try {
             if("POST".equals(request.getMethod())) {
+                if(request.getContentLengthLong()<0) { SecurityProblem.write(response,411,"LENGTH_REQUIRED","Send a Content-Length header for command requests."); return; }
                 if(request.getContentLengthLong()>2*1048576) { SecurityProblem.write(response,413,"REQUEST_TOO_LARGE","Maximum request size is 2 MiB."); return; }
                 long minute=System.currentTimeMillis()/60000;
                 if(windows.size()>4096) windows.entrySet().removeIf(entry->entry.getValue().minute()<minute);
