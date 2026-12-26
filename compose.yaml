@@ -1,7 +1,7 @@
 name: finledger
 services:
   db:
-    image: postgres:16.16-bookworm
+    image: postgres:16.16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa
     environment:
       POSTGRES_DB: finledger
       POSTGRES_USER: finledger_owner

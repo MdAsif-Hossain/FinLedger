@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$PostgresBin, [int]$DatabasePort = 55432, [int]$AppPort = 18080, [switch]$Api, [switch]$Browser, [switch]$Money, [string]$K6)
+param([Parameter(Mandatory=$true)][string]$PostgresBin, [int]$DatabasePort = 55432, [int]$AppPort = 18080, [switch]$Api, [switch]$Browser, [switch]$Money, [string]$K6, [switch]$Restore)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $run = Join-Path $root ('.local/startup-' + [Guid]::NewGuid().ToString('N'))
@@ -7,7 +7,7 @@ $data = Join-Path $run 'data'
 $passwordFile = Join-Path $run 'password'
 function Check-Exit { if ($LASTEXITCODE -ne 0) { throw "Process failed: $LASTEXITCODE" } }
 function Start-Database {
-    $process = Start-Process "$PostgresBin/pg_ctl.exe" -ArgumentList @('-D', $data, '-l', "$run/postgres.log", '-o', "`"-p $DatabasePort -h 127.0.0.1`"", '-w', 'start') -WindowStyle Hidden -PassThru -RedirectStandardOutput "$run/pg-start.out" -RedirectStandardError "$run/pg-start.err"
+    $process = Start-Process "$PostgresBin/pg_ctl.exe" -ArgumentList @('-D', "`"$data`"", '-l', "`"$run/postgres.log`"", '-o', "`"-p $DatabasePort -h 127.0.0.1`"", '-w', 'start') -WindowStyle Hidden -PassThru -RedirectStandardOutput "$run/pg-start.out" -RedirectStandardError "$run/pg-start.err"
     if (!$process.WaitForExit(30000)) { throw 'PostgreSQL start timed out.' }
     & "$PostgresBin/pg_isready.exe" -h 127.0.0.1 -p $DatabasePort -U finledger_owner | Out-Null
     Check-Exit
@@ -47,7 +47,7 @@ try {
     $riskProcess = Start-Process $riskPython -ArgumentList @('-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '18001') -WorkingDirectory "$root/risk-service" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$run/risk.log" -RedirectStandardError "$run/risk-error.log"
     $env:TEST_RISK_PID = "$($riskProcess.Id)"
     $env:TEST_RISK_PYTHON = $riskPython
-    $app = Start-Process java -ArgumentList @('-jar', "$root/backend/target/finledger-0.1.0-SNAPSHOT.jar") -WindowStyle Hidden -PassThru -RedirectStandardOutput "$run/app.log" -RedirectStandardError "$run/app-error.log"
+    $app = Start-Process java -ArgumentList @('-jar', "`"$root/backend/target/finledger-0.1.0-SNAPSHOT.jar`"") -WindowStyle Hidden -PassThru -RedirectStandardOutput "$run/app.log" -RedirectStandardError "$run/app-error.log"
     $ready = $false
     for ($i = 0; $i -lt 60; $i++) {
         if ($app.HasExited) { throw 'Application exited. Inspect private startup logs.' }
@@ -89,6 +89,12 @@ try {
         Check-Exit
         Write-Host "Load report: $run/load-summary.json"
         if ($loadExit -ne 0) { throw "Load checks failed (exit $loadExit); invariant check still ran." }
+    }
+    if ($Restore) {
+        python "$root/tests/api/query_plan_probe.py" "$run/query-plan.txt"
+        Check-Exit
+        python "$root/tests/api/restore_probe.py" $run
+        Check-Exit
     }
     $before = & "$PostgresBin/psql.exe" -h 127.0.0.1 -p $DatabasePort -U finledger_owner -d finledger -Atc 'SELECT installed_at FROM installation'
     Check-Exit

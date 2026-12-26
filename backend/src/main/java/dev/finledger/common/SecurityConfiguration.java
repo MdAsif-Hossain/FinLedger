@@ -19,11 +19,11 @@ public class SecurityConfiguration {
                 .anyRequest().denyAll())
             .formLogin(form -> form.loginProcessingUrl("/api/v1/session")
                 .successHandler((req,res,auth) -> res.setStatus(204))
-                .failureHandler((req,res,ex) -> res.setStatus(401)))
+                .failureHandler((req,res,ex) -> SecurityProblem.write(res,401,"INVALID_CREDENTIALS","The username or password is incorrect.")))
             .logout(logout -> logout.logoutRequestMatcher(req -> "DELETE".equals(req.getMethod()) && "/api/v1/session".equals(req.getServletPath()))
                 .logoutSuccessHandler((req,res,auth) -> res.setStatus(204)).deleteCookies("JSESSIONID"))
-            .exceptionHandling(errors -> errors.authenticationEntryPoint((req, res, ex) -> res.setStatus(401))
-                .accessDeniedHandler((req,res,ex) -> res.setStatus(403)))
+            .exceptionHandling(errors -> errors.authenticationEntryPoint((req, res, ex) -> SecurityProblem.write(res,401,"NOT_AUTHENTICATED","Sign in to continue."))
+                .accessDeniedHandler((req,res,ex) -> SecurityProblem.write(res,403,"FORBIDDEN","This request is not permitted. Refresh the session if its CSRF token expired.")))
             .headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(
                 "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")))
             .build();

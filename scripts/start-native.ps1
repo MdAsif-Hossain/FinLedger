@@ -30,10 +30,10 @@ if ($fresh) {
     Check-Exit
 }
 $env:DB_URL="jdbc:postgresql://localhost:$DatabasePort/finledger"
-$env:RISK_URL='http://127.0.0.1:18001'
+$env:RISK_URL='http://127.0.0.1:18000'
 $python=(Get-Command python).Source
 if (Test-Path "$root/.local/venv/Scripts/python.exe") { $python="$root/.local/venv/Scripts/python.exe" }
-$risk=Start-Process $python -ArgumentList @('-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18001') -WorkingDirectory "$root/risk-service" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$local/risk.log" -RedirectStandardError "$local/risk-error.log"
+$risk=Start-Process $python -ArgumentList @('-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18000') -WorkingDirectory "$root/risk-service" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$local/risk.log" -RedirectStandardError "$local/risk-error.log"
 $app=Start-Process java -ArgumentList @('-jar',"`"$root/backend/target/finledger-0.1.0-SNAPSHOT.jar`"") -WindowStyle Hidden -PassThru -RedirectStandardOutput "$local/app.log" -RedirectStandardError "$local/app-error.log"
 @{app=$app.Id;risk=$risk.Id;appStart=$app.StartTime.ToUniversalTime().ToString('o');riskStart=$risk.StartTime.ToUniversalTime().ToString('o');postgresBin=$PostgresBin;data=$data} | ConvertTo-Json | Set-Content "$local/processes.json"
 Write-Host "Started native services. Open http://localhost:$env:PORT after readiness becomes UP. Credentials remain in ignored .env."

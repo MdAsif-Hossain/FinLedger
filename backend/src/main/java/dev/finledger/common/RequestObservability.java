@@ -32,12 +32,12 @@ public class RequestObservability extends OncePerRequestFilter {
         long start=System.nanoTime(); Timer.Sample sample=Timer.start(meters);
         try {
             if("POST".equals(request.getMethod())) {
-                if(request.getContentLengthLong()>2*1048576) { response.setStatus(413); return; }
+                if(request.getContentLengthLong()>2*1048576) { SecurityProblem.write(response,413,"REQUEST_TOO_LARGE","Maximum request size is 2 MiB."); return; }
                 long minute=System.currentTimeMillis()/60000;
                 if(windows.size()>4096) windows.entrySet().removeIf(entry->entry.getValue().minute()<minute);
                 String key=request.getRemoteAddr()+":"+(route.equals("session")?"login":"command");
                 Window window=windows.compute(key,(ignored,current)->current==null || current.minute()!=minute?new Window(minute,new AtomicInteger()):current);
-                if(window.count().incrementAndGet()>(route.equals("session")?120:1000)) { response.setStatus(429); response.setHeader("Retry-After","60"); return; }
+                if(window.count().incrementAndGet()>(route.equals("session")?120:1000)) { response.setHeader("Retry-After","60"); SecurityProblem.write(response,429,"RATE_LIMITED","Too many requests. Wait one minute before retrying."); return; }
             }
             chain.doFilter(request,response);
         } finally {

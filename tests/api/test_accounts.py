@@ -31,6 +31,7 @@ class Browser:
         except urllib.error.HTTPError as error:
             response = error
         raw = response.read()
+        self.last_headers = response.headers
         try:
             body = json.loads(raw) if raw else None
         except json.JSONDecodeError:
@@ -85,6 +86,8 @@ class AccountTests(unittest.TestCase):
         self.assertEqual(page["nextCursor"], "")
         self.assertEqual(mina.call(f"/api/v1/accounts/{everyday}/entries?limit=0")[0], 400)
         self.assertEqual(mina.call(f"/api/v1/accounts/{everyday}/entries?cursor=invalid")[0], 400)
+        status, problem = mina.call(f"/api/v1/accounts/{everyday}/entries?limit=0")
+        self.assertEqual(problem["traceId"], mina.last_headers["X-Correlation-ID"])
 
 
 if __name__ == "__main__":

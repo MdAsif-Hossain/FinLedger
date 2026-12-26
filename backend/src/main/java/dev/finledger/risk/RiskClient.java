@@ -7,7 +7,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -34,14 +34,15 @@ public class RiskClient {
             var response=client.send(request,HttpResponse.BodyHandlers.ofString());
             if(response.statusCode()!=200 || response.body().length()>4096) return unavailable();
             var body=json.readTree(response.body());
-            if(body.size()!=3 || !body.path("score").isIntegralNumber() || !body.path("reasonCodes").isArray() || !"demo-v1".equals(body.path("ruleVersion").asText())) return unavailable();
+            if(body.size()!=3 || !body.path("score").isIntegralNumber() || !body.path("score").canConvertToInt() || !body.path("reasonCodes").isArray() || !"demo-v1".equals(body.path("ruleVersion").asText())) return unavailable();
             int score=body.path("score").asInt(-1);
             var reasons=new java.util.ArrayList<String>();
             for(var reason:body.path("reasonCodes")) {
                 if(!reason.isTextual() || !Set.of("LARGE_AMOUNT","RECENT_VELOCITY").contains(reason.asText())) return unavailable();
                 reasons.add(reason.asText());
             }
-            if(score<0 || score>100) return unavailable();
+            int expected=(reasons.contains("LARGE_AMOUNT")?60:0)+(reasons.contains("RECENT_VELOCITY")?40:0);
+            if(score<0 || score>100 || score!=expected || new java.util.HashSet<>(reasons).size()!=reasons.size()) return unavailable();
             return new Assessment("SCORED",score,List.copyOf(reasons),"demo-v1");
         } catch (InterruptedException ex) { Thread.currentThread().interrupt(); return unavailable(); }
         catch (Exception ex) { return unavailable(); }

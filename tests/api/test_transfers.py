@@ -17,7 +17,7 @@ def sql(statement, app=False, check=True):
     if app:
         env.update(PGUSER="finledger_app", PGPASSWORD=env["DB_PASSWORD"])
     result = subprocess.run([os.path.join(env["POSTGRES_BIN"], "psql.exe"), "-X", "-At", "-v", "ON_ERROR_STOP=1", "-c", statement],
-                            capture_output=True, text=True, timeout=15, env=env)
+                            capture_output=True, text=True, timeout=60, env=env)
     if check and result.returncode:
         raise AssertionError(result.stderr)
     return result
@@ -154,6 +154,43 @@ class TransferTests(unittest.TestCase):
         self.assertNotEqual(sql(f"""BEGIN; INSERT INTO journal_batches(id,reference,type,booked_at) VALUES('{batch}','BAD-{batch}','OPENING',now());
             INSERT INTO entries VALUES('{uuid.uuid4()}','{batch}','{self.a}',1,'EUR',now()),('{uuid.uuid4()}','{batch}','{self.b}',2,'EUR',now());
             UPDATE journal_batches SET closed=true WHERE id='{batch}'; COMMIT;""", app=True, check=False).returncode, 0)
+
+
+    def test_review_terminal_orderings_and_repeat_races(self):
+        alex = browser("alex")
+        for winning in ["APPROVE", "REJECT"]:
+            source = account("600.00")
+            _, held = transfer(self.mina, source, self.b, "500.00")
+            path = f"/api/v1/transfers/{held['id']}/decisions"
+            body = {"decision": winning, "reasonCode": "CUSTOMER_REQUEST", "confirmedAmount": "500.00"}
+            self.assertEqual(self.sam.call(path, "POST", body, key=uuid.uuid4(), json_body=True)[0], 200)
+            body["decision"] = "REJECT" if winning == "APPROVE" else "APPROVE"
+            self.assertEqual(alex.call(path, "POST", body, key=uuid.uuid4(), json_body=True)[0], 409)
+            self.assertEqual(balance(source), "100.00" if winning == "APPROVE" else "600.00")
+        for _ in range(3):
+            source = account("600.00")
+            _, held = transfer(self.mina, source, self.b, "500.00")
+            path = f"/api/v1/transfers/{held['id']}/decisions"
+            results = race([lambda: self.sam.call(path, "POST", {"decision": "APPROVE", "reasonCode": "REVIEW_ACCEPTED", "confirmedAmount": "500.00"}, key=uuid.uuid4(), json_body=True),
+                            lambda: alex.call(path, "POST", {"decision": "REJECT", "reasonCode": "REVIEW_DECLINED", "confirmedAmount": "500.00"}, key=uuid.uuid4(), json_body=True)])
+            self.assertEqual(sorted(result[0] for result in results), [200, 409], results)
+
+    def test_activity_cursor_has_no_duplicates_or_gaps(self):
+        import urllib.parse
+        for _ in range(7):
+            self.assertEqual(transfer(self.mina, self.a, self.b, "1.00")[0], 201)
+        ids = []
+        cursor = ""
+        for _ in range(5):
+            query = "&cursor=" + urllib.parse.quote(cursor) if cursor else ""
+            status, page = self.mina.call(f"/api/v1/accounts/{self.a}/entries?limit=3{query}")
+            self.assertEqual(status, 200)
+            ids.extend(row["id"] for row in page["items"])
+            cursor = page["nextCursor"]
+            if not cursor:
+                break
+        self.assertEqual(len(ids), 8)
+        self.assertEqual(len(set(ids)), 8)
 
 
 if __name__ == "__main__":

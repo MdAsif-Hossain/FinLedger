@@ -6,7 +6,7 @@ import java.security.MessageDigest;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import dev.finledger.common.ApiException;
 import dev.finledger.identity.Actor;
 import dev.finledger.ledger.PostingService;
@@ -113,7 +113,7 @@ public class TransferService {
         try {
             jdbc.update("UPDATE requests SET resource_id=?,original_status=?,response_snapshot=? WHERE actor_id=? AND operation=? AND key=?",receipt.id(),status,json.writeValueAsString(receipt),actor,operation,key);
             return new Outcome(status,receipt,false);
-        } catch(com.fasterxml.jackson.core.JsonProcessingException ex) { throw new IllegalStateException(ex); }
+        } catch(tools.jackson.core.JacksonException ex) { throw new IllegalStateException(ex); }
     }
     private void audit(UUID actor,String action,UUID target,String outcome,OffsetDateTime now) {
         String trace=org.slf4j.MDC.get("traceId");
