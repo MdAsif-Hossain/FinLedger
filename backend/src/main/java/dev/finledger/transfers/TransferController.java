@@ -16,7 +16,8 @@ public class TransferController {
     public record Reversal(String reasonCode) {}
     private final TransferService service;
     private final JdbcTemplate jdbc;
-    public TransferController(TransferService service,JdbcTemplate jdbc) { this.service=service; this.jdbc=jdbc; }
+    private final io.micrometer.core.instrument.MeterRegistry meters;
+    public TransferController(TransferService service,JdbcTemplate jdbc,io.micrometer.core.instrument.MeterRegistry meters) { this.service=service; this.jdbc=jdbc; this.meters=meters; }
     @PostMapping("/transfers") ResponseEntity<?> transfer(@AuthenticationPrincipal Actor actor,@RequestHeader("Idempotency-Key") UUID key,@RequestBody TransferService.Draft draft) {
         return response(service.submit(actor,key,draft));
     }
@@ -62,6 +63,8 @@ public class TransferController {
     }
     private void limit(int limit) { if(limit<1 || limit>100) throw new ApiException(400,"INVALID_PAGE","Page size must be between 1 and 100."); }
     private ResponseEntity<?> response(TransferService.Outcome outcome) {
+        meters.counter("finledger.command.outcomes","status",outcome.receipt().status()).increment();
+        if(outcome.replay()) meters.counter("finledger.command.replays").increment();
         return ResponseEntity.status(outcome.status()).header("Location","/api/v1/transfers/"+outcome.receipt().id()).header("Idempotent-Replayed",Boolean.toString(outcome.replay())).header("Cache-Control","no-store").body(outcome.receipt());
     }
 }

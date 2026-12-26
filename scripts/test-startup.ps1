@@ -39,6 +39,7 @@ try {
     $env:DB_PASSWORD = $appPassword
     $env:DB_MIGRATION_PASSWORD = $ownerPassword
     $env:PORT = "$AppPort"
+    $env:SERVER_SERVLET_SESSION_TIMEOUT = '1m'
     $env:DEMO_PASSWORD = New-Secret
     $env:RISK_TOKEN = New-Secret
     $env:RISK_URL = 'http://127.0.0.1:18001'
@@ -61,6 +62,8 @@ try {
     if ($page.Content -notmatch '<div id="root">') { throw 'Packaged React shell missing.' }
     if ($Api) {
         $env:TEST_BASE_URL = "http://127.0.0.1:$AppPort"
+        python "$root/tests/api/test_expiry.py" start "$run/expiry.json"
+        Check-Exit
         python "$root/tests/api/test_accounts.py"
         Check-Exit
     }
@@ -90,6 +93,7 @@ try {
         Write-Host "Load report: $run/load-summary.json"
         if ($loadExit -ne 0) { throw "Load checks failed (exit $loadExit); invariant check still ran." }
     }
+    if ($Api) { python "$root/tests/api/test_expiry.py" verify "$run/expiry.json"; Check-Exit }
     if ($Restore) {
         python "$root/tests/api/query_plan_probe.py" "$run/query-plan.txt"
         Check-Exit

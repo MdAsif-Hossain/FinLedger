@@ -20,13 +20,17 @@ public class RiskClient {
     private final URI uri;
     private final String token;
     private final ObjectMapper json;
-    public RiskClient(@Value("${RISK_URL:http://127.0.0.1:8000}") String url,@Value("${RISK_TOKEN:}") String token,ObjectMapper json) {
+    private final io.micrometer.core.instrument.MeterRegistry meters;
+    public RiskClient(String url,String token,ObjectMapper json) { this(url,token,json,new io.micrometer.core.instrument.simple.SimpleMeterRegistry()); }
+    @org.springframework.beans.factory.annotation.Autowired
+    public RiskClient(@Value("${RISK_URL:http://127.0.0.1:8000}") String url,@Value("${RISK_TOKEN:}") String token,ObjectMapper json,io.micrometer.core.instrument.MeterRegistry meters) {
         URI base=URI.create(url);
         if (!"http".equals(base.getScheme()) || !Set.of("localhost","127.0.0.1","risk").contains(base.getHost()) || base.getUserInfo()!=null || base.getQuery()!=null)
             throw new IllegalArgumentException("Risk service must use a local address");
-        this.uri=base.resolve("/risk/score"); this.token=token; this.json=json;
+        this.uri=base.resolve("/risk/score"); this.token=token; this.json=json; this.meters=meters;
     }
     public Assessment score(BigDecimal amount,int recentCount) {
+        long start=System.nanoTime();
         try {
             var request=HttpRequest.newBuilder(uri).timeout(Duration.ofMillis(800))
                 .header("Authorization","Bearer "+token).header("Content-Type","application/json")
@@ -46,6 +50,7 @@ public class RiskClient {
             return new Assessment("SCORED",score,List.copyOf(reasons),"demo-v1");
         } catch (InterruptedException ex) { Thread.currentThread().interrupt(); return unavailable(); }
         catch (Exception ex) { return unavailable(); }
+        finally { meters.timer("finledger.risk.latency").record(System.nanoTime()-start,java.util.concurrent.TimeUnit.NANOSECONDS); }
     }
-    private Assessment unavailable() { return new Assessment("UNAVAILABLE",null,List.of("RISK_UNAVAILABLE"),"unavailable"); }
+    private Assessment unavailable() { meters.counter("finledger.risk.unavailable").increment(); return new Assessment("UNAVAILABLE",null,List.of("RISK_UNAVAILABLE"),"unavailable"); }
 }

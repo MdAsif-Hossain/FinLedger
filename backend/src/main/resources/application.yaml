@@ -46,3 +46,7 @@ management:
       group:
         readiness:
           include: readinessState,db
+logging:
+  structured:
+    format:
+      console: ecs

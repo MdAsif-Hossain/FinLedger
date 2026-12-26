@@ -1,6 +1,19 @@
 import { expect, test } from '../../web/node_modules/@playwright/test';
 import AxeBuilder from '../../web/node_modules/@axe-core/playwright';
 
+test('an invalidated analyst session clears the operations workspace', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Demo user').selectOption('sam');
+  await page.getByLabel('Local demo password').fill(process.env.DEMO_PASSWORD!);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Review and investigate' })).toBeVisible();
+  const session = await (await page.request.get('/api/v1/session')).json();
+  expect((await page.request.delete('/api/v1/session', { headers: { 'X-CSRF-TOKEN': session.csrfToken } })).status()).toBe(204);
+  await page.getByRole('button', { name: 'Refresh operations' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in to FinLedger' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Review and investigate' })).toHaveCount(0);
+});
+
 test('customer signs in, inspects exact opening balances and activity, then signs out', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Sign in to FinLedger' })).toBeVisible();

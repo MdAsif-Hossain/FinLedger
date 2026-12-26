@@ -6,6 +6,8 @@ $local=Join-Path $root '.local/native'
 $data=Join-Path $local 'data'
 New-Item -ItemType Directory -Force $local | Out-Null
 if (Test-Path "$local/processes.json") { throw 'Native process record already exists. Use stop-native.ps1 first.' }
+if (!(Test-Path "$root/backend/target/finledger-0.1.0-SNAPSHOT.jar")) { throw 'Build the application first using the README instructions.' }
+if ($env:DB_PASSWORD -notmatch '^[a-f0-9]{64}$') { throw 'Use setup-local.ps1 generated credentials.' }
 function Check-Exit { if($LASTEXITCODE -ne 0) { throw "Command failed ($LASTEXITCODE). Inspect private logs." } }
 $fresh=!(Test-Path "$data/PG_VERSION")
 $env:PGPASSWORD=$env:DB_MIGRATION_PASSWORD
@@ -36,4 +38,19 @@ if (Test-Path "$root/.local/venv/Scripts/python.exe") { $python="$root/.local/ve
 $risk=Start-Process $python -ArgumentList @('-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18000') -WorkingDirectory "$root/risk-service" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$local/risk.log" -RedirectStandardError "$local/risk-error.log"
 $app=Start-Process java -ArgumentList @('-jar',"`"$root/backend/target/finledger-0.1.0-SNAPSHOT.jar`"") -WindowStyle Hidden -PassThru -RedirectStandardOutput "$local/app.log" -RedirectStandardError "$local/app-error.log"
 @{app=$app.Id;risk=$risk.Id;appStart=$app.StartTime.ToUniversalTime().ToString('o');riskStart=$risk.StartTime.ToUniversalTime().ToString('o');postgresBin=$PostgresBin;data=$data} | ConvertTo-Json | Set-Content "$local/processes.json"
-Write-Host "Started native services. Open http://localhost:$env:PORT after readiness becomes UP. Credentials remain in ignored .env."
+try {
+    $ready=$false
+    for ($i=0; $i -lt 60; $i++) {
+        if ($app.HasExited -or $risk.HasExited) { throw 'A service exited. Inspect the private native logs.' }
+        try {
+            $appHealth=Invoke-RestMethod "http://127.0.0.1:$env:PORT/api/v1/readiness" -TimeoutSec 2
+            $riskHealth=Invoke-WebRequest 'http://127.0.0.1:18000/health' -UseBasicParsing -TimeoutSec 2
+            if ($appHealth.status -eq 'UP' -and $riskHealth.StatusCode -eq 200) { $ready=$true; break }
+        } catch { Start-Sleep -Milliseconds 500 }
+    }
+    if (!$ready) { throw 'Services did not become ready within the startup window.' }
+} catch {
+    & "$PSScriptRoot/stop-native.ps1"
+    throw
+}
+Write-Host "Native services are ready. Open http://localhost:$env:PORT. Credentials remain in ignored .env."

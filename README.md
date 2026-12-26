@@ -10,7 +10,7 @@ The specification is [plan.md](plan.md). Showcase documentation and media are de
 
 ## Native Windows setup
 
-Use Java 21, Node 24, Python 3.12 and PostgreSQL 16 binaries. Keep the checkout
+Use Java 25, Node 24, Python 3.12 and PostgreSQL 16 binaries. Keep the checkout
 and new tools on your development drive. From PowerShell at the repository root:
 
 ```powershell

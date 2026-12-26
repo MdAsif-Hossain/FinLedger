@@ -22,7 +22,7 @@ Use compatible local development tools and reusable workflows where available. C
 
 | Area | Default implementation | Cost control |
 |---|---|---|
-| Application | OpenJDK 21, Spring Boot, local PostgreSQL, React, FastAPI | No hosted database, bank connection or commercial license key |
+| Application | OpenJDK 25, Spring Boot, local PostgreSQL, React, FastAPI | No hosted database, bank connection or commercial license key |
 | Risk scoring | Local deterministic Python rules | No external scoring provider or API key |
 | Identity and messaging | Seeded users, local sessions and on-screen receipts | No paid authentication, email or SMS gateway |
 | Design | Locally bundled open-licensed fonts, Lucide icons and original components | No premium templates, image APIs or paid asset kits |
@@ -126,7 +126,7 @@ React + TypeScript UI ──────── /api/v1 ───────► 
 
 | Layer | Selected tools | Rationale |
 |---|---|---|
-| Backend | Java 21, Spring Boot, Maven, Spring Security, Bean Validation | Enterprise Java, explicit boundaries and reproducible builds |
+| Backend | Java 25, Spring Boot, Maven, Spring Security, Bean Validation | Enterprise Java, explicit boundaries and reproducible builds |
 | Persistence | PostgreSQL, Flyway, Spring JDBC with named parameters | Reviewable SQL, constraints and row locks for the critical path |
 | Risk | Python, FastAPI, Pydantic, pytest | Small independent service with an explicit contract |
 | UI | React, TypeScript strict mode, Vite, React Router, TanStack Query, Tailwind CSS, accessible dialog primitives, Lucide icons | Typed API state, consistent controls and accessible interactions |

@@ -15,6 +15,11 @@ export function Workspace() {
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    const expired = () => { setSession(null); setError('Your session has expired. Sign in again.'); setAttempt(x => x + 1); };
+    window.addEventListener('finledger:session-expired', expired);
+    return () => window.removeEventListener('finledger:session-expired', expired);
+  }, []);
+  useEffect(() => {
     let active = true;
     fetch('/api/v1/session', { cache: 'no-store' }).then(async response => {
       if (!response.ok) throw new Error('The server is unavailable. Try again.');

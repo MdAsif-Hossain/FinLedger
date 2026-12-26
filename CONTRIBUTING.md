@@ -1,6 +1,6 @@
 # Development conventions
 
-Follow [plan.md](plan.md) in B0–B6 order. Use Java 21, exact decimal money, UTC,
+Follow [plan.md](plan.md) in B0–B6 order. Use Java 25, exact decimal money, UTC,
 parameterized SQL, same-origin sessions and deny-by-default authorization.
 Controllers map HTTP; application services own transaction boundaries;
 repositories own SQL; only the ledger module writes postings or projections.

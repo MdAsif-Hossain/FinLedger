@@ -6,6 +6,7 @@ export class ApiError extends Error {
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`/api/v1${path}`, { ...options, cache: 'no-store' });
   if (!response.ok) {
+    if (response.status === 401) window.dispatchEvent(new Event('finledger:session-expired'));
     let problem: {code?: string; detail?: string} = {};
     try { problem = await response.json(); } catch { /* Status remains authoritative. */ }
     throw new ApiError(response.status, problem.code ?? 'REQUEST_FAILED', problem.detail ?? (response.status === 401 ? 'Your session expired. Sign in again.' : `Request failed (${response.status}).`));

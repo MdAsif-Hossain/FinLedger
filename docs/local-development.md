@@ -1,6 +1,6 @@
 # Local runtime and verification
 
-Pinned baseline: Java 21; Maven 3.9.11 (wrapper); Spring Boot 3.5.16;
+Pinned baseline: Java 25; Maven 3.9.11 (wrapper); Spring Boot 3.5.16;
 PostgreSQL 16; Node 24; Python 3.12. Exact web dependencies are in package-lock.json;
 Python dependencies and hashes are in requirements.lock. Maven dependency
 versions are managed by the pinned Spring Boot parent.
