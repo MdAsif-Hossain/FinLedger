@@ -1,11 +1,12 @@
-import { FormEvent, useEffect, useState } from 'react';
-import { Payments } from './Payments';
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import { Payments, ReceiptView } from './Payments';
 import { Operations } from './Operations';
-import type { Account } from './api';
+import { api, type Account, type Detail } from './api';
+import type { components } from './generated/api';
 
 type User = { id: string; login: string; role: 'CUSTOMER' | 'ANALYST' };
 type Session = { csrfToken: string; user: User | null };
-type Entry = { id: string; reference: string; amount: string; createdAt: string };
+type Entry = components['schemas']['Entry'];
 type Page = { items: Entry[]; nextCursor: string };
 const money = (value: string) => `€${value}`;
 
@@ -78,6 +79,9 @@ function Accounts({ onExpired, csrf, userId }: { onExpired: () => void; csrf: st
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [selected, setSelected] = useState<Account | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
+  const [dates, setDates] = useState({from: '', to: ''});
+  const [receipt, setReceipt] = useState<Detail | null>(null);
+  const activityHeading = useRef<HTMLHeadingElement>(null);
   const [cursor, setCursor] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -93,16 +97,26 @@ function Accounts({ onExpired, csrf, userId }: { onExpired: () => void; csrf: st
     }).catch((e: Error) => { if (active) setError(e.message); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [attempt]);
-  async function history(account: Account, next = '') {
-    setSelected(account); setLoading(true); setError('');
-    if (!next) setEntries([]);
+  async function history(account: Account, next = '', range = dates) {
+    setSelected(account); setReceipt(null); setLoading(true); setError('');
+    if (!next) { setEntries([]); setCursor(''); }
     try {
-      const response = await fetch(`/api/v1/accounts/${account.id}/entries?limit=20${next ? `&cursor=${encodeURIComponent(next)}` : ''}`, { cache: 'no-store' });
+      const params = new URLSearchParams({limit: '20'});
+      if (next) params.set('cursor', next);
+      if (range.from) params.set('from', range.from);
+      if (range.to) params.set('to', range.to);
+      const response = await fetch(`/api/v1/accounts/${account.id}/entries?${params}`, { cache: 'no-store' });
       if (response.status === 401) { onExpired(); return; }
       if (!response.ok) throw new Error('Activity could not be loaded. Select the account to retry.');
       const page: Page = await response.json();
       setEntries(previous => next ? [...previous, ...page.items] : page.items); setCursor(page.nextCursor);
     } catch (e) { setError((e as Error).message); }
+    finally { setLoading(false); }
+  }
+  async function inspect(id: string) {
+    setLoading(true); setError('');
+    try { setReceipt(await api<Detail>(`/transfers/${id}`)); }
+    catch(e) { setError((e as Error).message); }
     finally { setLoading(false); }
   }
   return <><p className="eyebrow" id="overview">Overview</p><h1>Your accounts</h1>
@@ -114,9 +128,16 @@ function Accounts({ onExpired, csrf, userId }: { onExpired: () => void; csrf: st
     <button disabled={loading} onClick={() => { setSelected(null); setAttempt(x => x + 1); }}>Refresh accounts</button>
     {accounts.length > 0 && <Payments accounts={accounts} csrf={csrf} userId={userId} changed={() => { setSelected(null); setAttempt(x => x + 1); }}/>}
     <div id="activity">{!selected && <p>Select an account above to inspect its activity.</p>}</div>
-    {selected && <section aria-label="Account activity"><h2>{selected.alias} activity</h2>
+    {selected && <section aria-label="Account activity"><h2 ref={activityHeading} tabIndex={-1}>{selected.alias} activity</h2>
+      <form onSubmit={event => { event.preventDefault(); const data = new FormData(event.currentTarget); const range = {from: String(data.get('from')), to: String(data.get('to'))}; setDates(range); setReceipt(null); void history(selected, '', range); }}>
+        <label>From date (UTC)<input name="from" type="date" defaultValue={dates.from}/></label>
+        <label>Through date (UTC)<input name="to" type="date" defaultValue={dates.to}/></label>
+        <button disabled={loading}>Filter activity</button>
+      </form>
+      <p>Posted ledger entries only. Dates include the whole UTC day.</p>
+      {receipt && <><ReceiptView detail={receipt} onOpen={inspect} busy={loading}/><button onClick={() => { setReceipt(null); activityHeading.current?.focus(); }}>Back to activity</button></>}
       {!loading && !entries.length && !error && <p>No activity yet.</p>}
-      <ul className="activity">{entries.map(entry => <li key={entry.id}><div><strong>{entry.reference}</strong><br/><time>{new Date(entry.createdAt).toLocaleString('en-GB', { timeZone: 'UTC' })} UTC</time></div><span className="amount">{money(entry.amount)}</span></li>)}</ul>
+      <ul className="activity">{entries.map(entry => <li key={entry.id}><div><strong>{entry.reference}</strong><br/><time>{new Date(entry.createdAt).toLocaleString('en-GB', { timeZone: 'UTC' })} UTC</time>{entry.transferId && <button disabled={loading} onClick={() => inspect(entry.transferId!)}>Open activity receipt {entry.reference}</button>}</div><span className="amount">{money(entry.amount)}</span></li>)}</ul>
       {cursor && <button disabled={loading} onClick={() => history(selected, cursor)}>Load more activity</button>}
     </section>}</>;
 }

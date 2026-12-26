@@ -30,6 +30,18 @@ test('lost committed response survives reload and safely returns the original re
   expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
   await page.reload();
   await expect(page.locator('article .reference')).toHaveText(`FL-${committedId}`);
+  await page.getByRole('button', {name:'Start another transfer'}).click();
+  await page.getByRole('button', {name:'View Everyday activity'}).click();
+  const today = new Date().toISOString().slice(0, 10);
+  await page.getByLabel('From date (UTC)').fill(today);
+  await page.getByLabel('Through date (UTC)').fill(today);
+  await page.getByRole('button', {name:'Filter activity'}).click();
+  await page.getByRole('button', {name:`Open activity receipt FL-${committedId}`, exact:true}).click();
+  await expect(page.locator('article .reference')).toHaveText(`FL-${committedId}`);
+  await page.getByRole('button', {name:'Back to activity'}).click();
+  await expect(page.getByLabel('From date (UTC)')).toHaveValue(today);
+  await expect(page.getByLabel('Through date (UTC)')).toHaveValue(today);
+  await expect(page.getByRole('heading', {name:'Everyday activity'})).toBeFocused();
   // Undo the walkthrough through the real analyst command so each project starts at the same balances.
   await page.getByRole('button', {name:'Sign out'}).click();
   await page.getByLabel('Demo user').selectOption('sam');

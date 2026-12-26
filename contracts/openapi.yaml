@@ -725,6 +725,24 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "description": "Inclusive UTC calendar date",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "description": "Inclusive UTC calendar date",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
           }
         ]
       }
@@ -2385,7 +2403,8 @@
           "id",
           "reference",
           "amount",
-          "createdAt"
+          "createdAt",
+          "transferId"
         ],
         "properties": {
           "id": {
@@ -2402,6 +2421,11 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "transferId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
           }
         }
       },

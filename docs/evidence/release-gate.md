@@ -38,8 +38,21 @@ uses IPv4 for readiness to avoid Windows localhost IPv6 fallback timeouts.
   `wsl --status` returned `REGDB_E_CLASSNOTREG`. Native execution is verified.
 - CI workflow expansion/validation and hosted allowance verification. No hosted
   run is claimed; workflow dispatch is manual to avoid unverified charges.
-- Remaining specification details such as richer activity filters, activity-to-receipt
-  navigation, metric assertion coverage, and selected frontend framework conventions.
+- Remaining specification details such as transfer-status filtering, metric assertion
+  coverage, and selected frontend framework conventions.
+
+## Account activity checkpoint
+
+Activity now supports inclusive UTC date filtering on the server and receipt links
+from posted entries. Opening entries have no transfer link. Returning from a receipt
+preserves the selected account and dates and restores keyboard focus to the activity
+heading. The API contract and generated UI types include these fields and filters.
+
+The financial suite now contains 10 scenarios: the additional scenario verifies
+valid date filtering, empty future ranges, malformed/reversed ranges, transfer links,
+and denial of another customer's filtered activity. All 10 passed, along with the
+12 desktop/phone journeys and two reconciliation scenarios. Account activity remains
+a view of posted ledger entries; pending/rejected transfers are not journal entries.
 
 Private continuity is in ignored `.local/PROGRESS.md`. This public record contains
 only technical status. Failed attempts are preserved in checkpoint notes.

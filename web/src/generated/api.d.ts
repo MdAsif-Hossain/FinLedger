@@ -290,6 +290,8 @@ export interface components {
             amount: string;
             /** Format: date-time */
             createdAt: string;
+            /** Format: uuid */
+            transferId: string | null;
         };
         ActivityPage: {
             items: components["schemas"]["Entry"][];
@@ -919,6 +921,10 @@ export interface operations {
             query?: {
                 limit?: number;
                 cursor?: string;
+                /** @description Inclusive UTC calendar date */
+                from?: string;
+                /** @description Inclusive UTC calendar date */
+                to?: string;
             };
             header?: never;
             path: {

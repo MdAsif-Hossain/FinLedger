@@ -175,6 +175,21 @@ class TransferTests(unittest.TestCase):
                             lambda: alex.call(path, "POST", {"decision": "REJECT", "reasonCode": "REVIEW_DECLINED", "confirmedAmount": "500.00"}, key=uuid.uuid4(), json_body=True)])
             self.assertEqual(sorted(result[0] for result in results), [200, 409], results)
 
+    def test_activity_dates_receipts_and_access(self):
+        from datetime import datetime, timezone, timedelta
+        status, receipt = transfer(self.mina, self.a, self.b, "1.00")
+        self.assertEqual(status, 201)
+        today = datetime.now(timezone.utc).date()
+        route = f"/api/v1/accounts/{self.a}/entries"
+        status, page = self.mina.call(f"{route}?from={today}&to={today}")
+        self.assertEqual(status, 200)
+        self.assertIn(receipt['id'], [row['transferId'] for row in page['items']])
+        tomorrow = today + timedelta(days=1)
+        self.assertEqual(self.mina.call(f"{route}?from={tomorrow}&to={tomorrow}")[1]['items'], [])
+        for query in ['from=invalid', 'to=2026-02-30', 'from=2026-02-02&to=2026-02-01']:
+            self.assertEqual(self.mina.call(f"{route}?{query}")[0], 400)
+        self.assertEqual(browser('leo').call(f"{route}?from={today}")[0], 404)
+
     def test_activity_cursor_has_no_duplicates_or_gaps(self):
         import urllib.parse
         for _ in range(7):

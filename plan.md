@@ -58,9 +58,9 @@ Work in dependency order. Each slice delivers behavior that can be demonstrated.
 
 ### B1 — Let a customer inspect an account
 
-- [ ] Create Flyway migrations for the core records and deterministic local fixtures. Record opening funds as balanced journal entries. Add session login, logout, role and ownership checks, account list and paginated activity.
-- [ ] Build the responsive shell, sign-in screen, customer overview and account history. Use real API data and implement empty, loading, expired-session and retry states. Keep the header balance and activity consistent after reload.
-- [ ] Add integration tests covering two customers, a reviewer and a hidden system account. Check that changing an account ID cannot expose someone else's activity.
+- [x] Create Flyway migrations for the core records and deterministic local fixtures. Record opening funds as balanced journal entries. Add session login, logout, role and ownership checks, account list and paginated activity.
+- [x] Build the responsive shell, sign-in screen, customer overview and account history. Use real API data and implement empty, loading, expired-session and retry states. Keep the header balance and activity consistent after reload.
+- [x] Add integration tests covering two customers, a reviewer and a hidden system account. Check that changing an account ID cannot expose someone else's activity.
 
 **Pass when** the seeded customer sees the exact balances below, an unrelated customer cannot read them and the mobile view works without sideways page scrolling. Verify T02–T03.  
 
