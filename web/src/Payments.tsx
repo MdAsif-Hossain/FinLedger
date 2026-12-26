@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Account, api, ApiError, command, Detail, Receipt } from './api';
 type Draft = { fromAccountId: string; toAccountId: string; amount: string; currency: 'EUR' };
 type Pending = { key: string; draft: Draft };
@@ -14,9 +14,23 @@ export function Payments({ accounts, csrf, userId, changed }: {accounts: Account
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [replay, setReplay] = useState(false);
+  useEffect(() => {
+    const id = sessionStorage.getItem(`${storage}:receipt`);
+    if (!id || pending) return;
+    let active = true;
+    api<Detail>(`/transfers/${encodeURIComponent(id)}`).then(detail => { if (active) setReceipt(detail); })
+      .catch((e: Error) => { if (active) setError(e.message); });
+    return () => { active = false; };
+  }, [storage]);
   async function show(id: string) {
     const detail = await api<Detail>(`/transfers/${id}`);
+    sessionStorage.setItem(`${storage}:receipt`, id);
     setReceipt(detail); setPending(null); setReview(null); sessionStorage.removeItem(storage); changed();
+  }
+  async function openLinked(id: string) {
+    setBusy(true); setError(''); setReplay(false);
+    try { await show(id); } catch(e) { setError((e as Error).message); }
+    finally { setBusy(false); }
   }
   async function submit(request: Pending, retry = false) {
     setBusy(true); setError('');
@@ -51,7 +65,7 @@ export function Payments({ accounts, csrf, userId, changed }: {accounts: Account
   const source = review && accounts.find(account => account.id === review.fromAccountId);
   return <section id="transfer" aria-label="New transfer"><h2>New transfer</h2>
     {error && <p role="alert" className="error">{error}</p>}
-    {receipt ? <><ReceiptView detail={receipt}/>{replay && <p role="status">This transfer was already recorded. No additional money moved.</p>}<button onClick={() => { setReceipt(null); setReplay(false); }}>Start another transfer</button></> :
+    {receipt ? <><ReceiptView detail={receipt} onOpen={openLinked} busy={busy}/>{replay && <p role="status">This transfer was already recorded. No additional money moved.</p>}<button disabled={busy} onClick={() => { setReceipt(null); setReplay(false); sessionStorage.removeItem(`${storage}:receipt`); }}>Start another transfer</button></> :
       pending ? <><p role="status">A transfer request needs confirmation. Its original key is retained across reloads.</p><p>€{pending.draft.amount}</p><div className="actions"><button disabled={busy} onClick={check}>Check transfer</button><button disabled={busy} onClick={() => submit(pending, true)}>Retry safely</button></div></> :
       review ? <><h3>Review transfer</h3><p>€{review.amount} from {source?.alias} to {accounts.find(a => a.id === review.toAccountId)?.alias}.</p>
         {source && <p>Balance after posting: €{((cents(source.balance) - cents(review.amount)) / 100n).toString()}.{((cents(source.balance) - cents(review.amount)) % 100n).toString().padStart(2, '0')} (subject to server validation)</p>}
@@ -63,15 +77,16 @@ export function Payments({ accounts, csrf, userId, changed }: {accounts: Account
   </section>;
 }
 
-export function ReceiptView({ detail }: {detail: Detail}) {
+export function ReceiptView({ detail, onOpen, busy = false }: {detail: Detail; onOpen: (id: string) => void; busy?: boolean}) {
   const [copied, setCopied] = useState(false);
-  useEffect(() => setCopied(false), [detail.id]);
-  return <article aria-label="Transfer receipt"><h3>Transfer receipt</h3><p className="balance">€{detail.amount}</p>
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { setCopied(false); heading.current?.focus(); }, [detail.id]);
+  return <article aria-label="Transfer receipt" aria-busy={busy}><h3 ref={heading} tabIndex={-1}>Transfer receipt</h3><p className="balance">€{detail.amount}</p>
     <p><strong>{detail.status === 'PENDING_REVIEW' ? 'Pending review · no funds moved' : detail.status === 'REJECTED' ? 'Rejected · no funds moved' : 'Posted'}</strong></p>
     <p className="reference">{detail.reference}</p><button onClick={async () => { try { await navigator.clipboard.writeText(detail.reference); setCopied(true); } catch { setCopied(false); } }}>Copy reference</button>{copied && <span role="status"> Copied</span>}
     {detail.risk.map((risk, index) => <p key={index}>Risk: {risk.result} {risk.reason_codes || 'No rule flags'}</p>)}
     <ol>{detail.timeline.map((event, index) => <li key={index}>{event.action} · {event.outcome} · {new Date(event.occurred_at).toLocaleString('en-GB', {timeZone:'UTC'})} UTC</li>)}</ol>
-    {detail.originalTransferId && <p>Corrects transfer {detail.originalTransferId}</p>}
-    {detail.reversals.map(reversal => <p key={reversal.id}>Reversed by {reversal.id}. The original history is preserved.</p>)}
+    {detail.originalTransferId && <div><p>Corrects transfer {detail.originalTransferId}</p><button disabled={busy} onClick={() => onOpen(detail.originalTransferId!)}>Open original receipt</button></div>}
+    {detail.reversals.map(reversal => <div key={reversal.id}><p>Reversed by {reversal.id}. The original history is preserved.</p><button disabled={busy} onClick={() => onOpen(reversal.id)}>Open reversal receipt</button></div>)}
   </article>;
 }

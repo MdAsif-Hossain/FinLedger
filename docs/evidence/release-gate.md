@@ -5,6 +5,9 @@ Last full clean-checkout native behavior checkpoint: 58037e1 (Java 21).
 Subsequent Java 25 source snapshot: Java tests, real HTTP financial/reconciliation
 scenarios, risk outage recovery, actual idle expiry, query-plan probe, restore and
 database interruption passed. Exact-revision full rerun remains required.
+Checkpoint `d2abfe3` additionally passed native start/stop and 12 browser journeys,
+including clearing analyst data after server-side session invalidation. Startup
+uses IPv4 for readiness to avoid Windows localhost IPv6 fallback timeouts.
 
 ## Verified checkpoint behavior
 
@@ -35,8 +38,8 @@ database interruption passed. Exact-revision full rerun remains required.
   `wsl --status` returned `REGDB_E_CLASSNOTREG`. Native execution is verified.
 - CI workflow expansion/validation and hosted allowance verification. No hosted
   run is claimed; workflow dispatch is manual to avoid unverified charges.
-- Remaining specification details such as richer activity filters, linked receipt
-  navigation, complete metrics, and selected frontend framework conventions.
+- Remaining specification details such as richer activity filters, activity-to-receipt
+  navigation, metric assertion coverage, and selected frontend framework conventions.
 
 Private continuity is in ignored `.local/PROGRESS.md`. This public record contains
 only technical status. Failed attempts are preserved in checkpoint notes.

@@ -28,6 +28,8 @@ test('lost committed response survives reload and safely returns the original re
   await expect(page.getByText(`FL-${committedId}`, {exact:true})).toBeVisible();
   await expect(page.getByText('This transfer was already recorded. No additional money moved.')).toBeVisible();
   expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+  await page.reload();
+  await expect(page.locator('article .reference')).toHaveText(`FL-${committedId}`);
   // Undo the walkthrough through the real analyst command so each project starts at the same balances.
   await page.getByRole('button', {name:'Sign out'}).click();
   await page.getByLabel('Demo user').selectOption('sam');
@@ -37,6 +39,12 @@ test('lost committed response survives reload and safely returns the original re
   await page.getByRole('button', {name:'Reverse transfer', exact:true}).click();
   await page.getByRole('button', {name:'Confirm full reversal'}).click();
   await expect(page.getByText(`Corrects transfer ${committedId}`)).toBeVisible();
+  const reversalReference = await page.locator('article .reference').innerText();
+  await page.getByRole('button', {name:'Open original receipt'}).click();
+  await expect(page.locator('article .reference')).toHaveText(`FL-${committedId}`);
+  await expect(page.getByRole('heading', {name:'Transfer receipt'})).toBeFocused();
+  await page.getByRole('button', {name:'Open reversal receipt'}).click();
+  await expect(page.locator('article .reference')).toHaveText(reversalReference);
 });
 
 test('analyst compares an independent statement and opens its mismatch', async ({page}) => {

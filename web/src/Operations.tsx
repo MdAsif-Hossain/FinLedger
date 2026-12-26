@@ -57,7 +57,7 @@ export function Operations({csrf, userId}: {csrf: string; userId: string}) {
     <section id="reviews"><h2>Pending review</h2>{!queue.length && <p>No transfers are waiting for review.</p>}
       <ul className="activity">{queue.map(item => <li key={item.id}><div><strong>€{item.amount}</strong><p>{item.reasonCodes}</p></div><button disabled={busy} onClick={() => inspect(item.id)}>Review {item.reference}</button></li>)}</ul>
     </section>
-    {detail && <section><ReceiptView detail={detail}/>
+    {detail && <section><ReceiptView detail={detail} onOpen={inspect} busy={busy}/>
       {detail.status === 'PENDING_REVIEW' && <><label>Confirm amount in EUR<input value={amount} onChange={e => setAmount(e.target.value)} inputMode="decimal"/></label>
         <label>Reason<select value={reason} onChange={e => setReason(e.target.value)}><option>REVIEW_ACCEPTED</option><option>REVIEW_DECLINED</option><option>CUSTOMER_REQUEST</option></select></label>
         <div className="actions"><button disabled={busy || amount !== detail.amount} onClick={() => act('APPROVE')}>Approve transfer</button><button disabled={busy || amount !== detail.amount} onClick={() => act('REJECT')}>Reject transfer</button></div></>}
