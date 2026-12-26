@@ -1,35 +1,27 @@
 # Local runtime and verification
 
-Pinned baseline: Java 25; Maven 3.9.11 (wrapper); Spring Boot 3.5.16;
-PostgreSQL 16; Node 24; Python 3.12. Exact web dependencies are in package-lock.json;
-Python dependencies and hashes are in requirements.lock. Maven dependency
-versions are managed by the pinned Spring Boot parent.
+Pinned baseline: Java 25, Maven 3.9.11 (wrapper), Spring Boot 4.2.1,
+PostgreSQL 16, Node 24 and Python 3.12. Web versions are pinned in
+package-lock.json; Python versions and hashes are in requirements.lock.
+Maven versions come from the pinned Spring Boot parent.
 
-## Native PostgreSQL fallback
+Use the [README native setup](../README.md#native-windows-setup) as the single
+startup path. It generates ignored secrets, builds the packaged same-origin UI,
+and starts separate app and migration roles on a private disposable PostgreSQL
+cluster. The start script checks readiness; stop preserves data. Reset is a
+separate explicit destructive command confined to the native data directory.
 
-Use a separate disposable cluster and port; never reuse another project's data.
-Initialize it with `initdb -D <local-data> -U finledger_owner -A scram-sha-256 -W`.
-Start it with `pg_ctl -D <local-data> -l <local-log> -o "-p 55432 -h 127.0.0.1" start`.
-Using psql as the cluster owner, create database `finledger` and the restricted
-login `finledger_app` with the generated `.env` application password. Do not
-grant superuser, schema ownership or role-management privileges to this login.
+Run scripts/verify.ps1 with PostgreSQL and k6 paths for the complete native suite.
+The harness creates disposable databases and checks actual HTTP sessions,
+concurrent postings, service interruption, browser behavior, restore and load.
+See [engineering evidence](evidence/release-gate.md). Tests never reset the
+persistent native workspace or another project's database.
 
-Load `.env` values into process environment variables and set
-`DB_URL=jdbc:postgresql://localhost:55432/finledger`. Flyway uses the migration
-login; application queries use the restricted login. Build web with
-`npm.cmd ci` and `npm.cmd run build` in web, then `./mvnw.cmd package` in backend.
-Run `java -jar backend/target/finledger-0.1.0-SNAPSHOT.jar` from the root.
-Run the risk service from risk-service with
-`python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`.
+Runtime uses local PostgreSQL, local deterministic Python rules, bundled scripts
+and styles, and system fonts. No paid provider or external API key is required.
+Command clients must send Content-Length: unknown body lengths receive 411;
+requests over 2 MiB receive 413, with a smaller 1 MiB statement-file limit.
 
-To verify T01, record the installation row, stop only the disposable cluster,
-assert `/api/v1/readiness` returns 503, restart it, assert 200, and verify the
-installation row is unchanged. Unit tests alone do not complete T01.
-
-## Dependency sources
-
-Java archives: https://adoptium.net/installation/archives/ (verify SHA-256).
-Maven wrapper: https://maven.apache.org/tools/wrapper/.
-Spring baseline: https://docs.spring.io/spring-boot/3.5/index.html.
-Dependencies are fetched during setup only. Runtime must work without internet;
-container-network isolation remains a required release check.
+Docker, outbound-disabled container execution, hosted CI and deployment are
+separate deferred work. Native results do not establish container or production
+readiness. Keep credentials, database files and raw diagnostic captures ignored.

@@ -75,6 +75,9 @@ class TransferTests(unittest.TestCase):
         status, receipt = transfer(self.mina, self.a, self.b, key=key)
         self.assertEqual(status, 201, receipt)
         self.assertEqual((balance(self.a), balance(self.b)), ("925.00", "325.00"))
+        detail = self.mina.call(f"/api/v1/transfers/{receipt['id']}")[1]
+        self.assertEqual([entry['amount'] for entry in detail['entries']], ['-75.00', '75.00'])
+        self.assertEqual(detail['timeline'][0]['actor'], 'mina')
         self.assertEqual(transfer(self.mina, self.a, self.b, key=key), (201, receipt))
         self.assertEqual(transfer(self.mina, self.a, self.b, "76.00", key)[0], 409)
         for amount in ["0.00", "-1.00", "1.001", "1e2", " 1.00"]:

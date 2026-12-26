@@ -336,6 +336,13 @@ export interface components {
                 outcome: string;
                 /** Format: date-time */
                 occurred_at: string;
+                actor: string;
+            }[];
+            entries: {
+                accountAlias: string;
+                amount: string;
+                /** @enum {string} */
+                currency: "EUR";
             }[];
         };
         Review: {

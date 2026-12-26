@@ -70,6 +70,6 @@ export function Operations({csrf, userId}: {csrf: string; userId: string}) {
     </section>}
     <TransferHistory refresh={attempt} onOpen={inspect}/>
     <Reconciliation csrf={csrf} inspect={inspect}/>
-    <Audit/>
+    <Audit inspect={inspect}/>
   </>;
 }

@@ -85,8 +85,10 @@ export function ReceiptView({ detail, onOpen, busy = false }: {detail: Detail; o
   return <article aria-label="Transfer receipt" aria-busy={busy}><h3 ref={heading} tabIndex={-1}>Transfer receipt</h3><p className="balance">€{detail.amount}</p>
     <p><strong>{detail.status === 'PENDING_REVIEW' ? 'Pending review · no funds moved' : detail.status === 'REJECTED' ? 'Rejected · no funds moved' : 'Posted'}</strong></p>
     <p className="reference">{detail.reference}</p><button onClick={async () => { try { await navigator.clipboard.writeText(detail.reference); setCopied(true); } catch { setCopied(false); } }}>Copy reference</button>{copied && <span role="status"> Copied</span>}
+    <p>Created {new Date(detail.createdAt).toLocaleString('en-GB', {timeZone:'UTC'})} UTC</p>
     {detail.risk.map((risk, index) => <p key={index}>Risk: {risk.result} {risk.reason_codes || 'No rule flags'}</p>)}
-    <ol>{detail.timeline.map((event, index) => <li key={index}>{event.action} · {event.outcome} · {new Date(event.occurred_at).toLocaleString('en-GB', {timeZone:'UTC'})} UTC</li>)}</ol>
+    <ol>{detail.timeline.map((event, index) => <li key={index}>{event.action} · {event.outcome} · {event.actor} · {new Date(event.occurred_at).toLocaleString('en-GB', {timeZone:'UTC'})} UTC</li>)}</ol>
+    {detail.entries.length > 0 && <><h4>Ledger entries</h4><ul className="activity">{detail.entries.map((entry,index) => <li key={index}><span>{entry.accountAlias}</span><span className="amount">€{entry.amount}</span></li>)}</ul><p>These entries belong to this receipt. Corrections have separate receipts and entries.</p></>}
     {detail.originalTransferId && <div><p>Corrects transfer {detail.originalTransferId}</p><button disabled={busy} onClick={() => onOpen(detail.originalTransferId!)}>Open original receipt</button></div>}
     {detail.reversals.map(reversal => <div key={reversal.id}><p>Reversed by {reversal.id}. The original history is preserved.</p><button disabled={busy} onClick={() => onOpen(reversal.id)}>Open reversal receipt</button></div>)}
   </article>;

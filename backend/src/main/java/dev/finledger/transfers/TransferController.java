@@ -43,7 +43,8 @@ public class TransferController {
         result.put("postedAt",row.get("posted_at")==null?null:((java.sql.Timestamp)row.get("posted_at")).toInstant().toString());
         result.put("reversals",jdbc.queryForList("SELECT id FROM transfers WHERE original_transfer_id=?",id));
         result.put("risk",jdbc.queryForList("SELECT result,score,reason_codes,rule_version FROM risk_assessments WHERE transfer_id=?",id));
-        result.put("timeline",jdbc.queryForList("SELECT action,outcome,occurred_at FROM audit_events WHERE target=? ORDER BY occurred_at,id",id));
+        result.put("timeline",jdbc.queryForList("SELECT e.action,e.outcome,e.occurred_at,coalesce(u.login,'System') AS actor FROM audit_events e LEFT JOIN users u ON u.id=e.actor_id WHERE e.target=? ORDER BY e.occurred_at,e.id",id));
+        result.put("entries",jdbc.query("SELECT a.alias,e.signed_amount,e.currency FROM entries e JOIN journal_batches b ON b.id=e.batch_id JOIN accounts a ON a.id=e.account_id WHERE b.transfer_id=? ORDER BY e.signed_amount,e.id",(rs,n)->Map.of("accountAlias",rs.getString("alias"),"amount",rs.getBigDecimal("signed_amount").toPlainString(),"currency",rs.getString("currency")),id));
         return result;
     }
     @GetMapping("/transfers") List<Map<String,Object>> transfers(@AuthenticationPrincipal Actor actor,@RequestParam(defaultValue="20") int limit,

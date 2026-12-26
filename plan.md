@@ -129,7 +129,7 @@ React + TypeScript UI ──────── /api/v1 ───────► 
 | Backend | Java 25, Spring Boot, Maven, Spring Security, Bean Validation | Enterprise Java, explicit boundaries and reproducible builds |
 | Persistence | PostgreSQL, Flyway, Spring JDBC with named parameters | Reviewable SQL, constraints and row locks for the critical path |
 | Risk | Python, FastAPI, Pydantic, pytest | Small independent service with an explicit contract |
-| UI | React, TypeScript strict mode, Vite, React Router, TanStack Query, Tailwind CSS, accessible dialog primitives, Lucide icons | Typed API state, consistent controls and accessible interactions |
+| UI | React, TypeScript strict mode, Vite, typed fetch, semantic HTML controls and local CSS | Typed API state, explicit session boundaries and accessible interactions; implementation decision in docs/adr/002-ui-state.md |
 | Verification | JUnit, Testcontainers, MockMvc, Vitest, Testing Library, Playwright, k6 | Exercise real database behavior, browser flows and measurable load |
 | Delivery | Docker Compose, GitHub Actions, Spring Boot Actuator, Micrometer | One-command demo, repeatable checks, health and metrics |
 

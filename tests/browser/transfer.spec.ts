@@ -110,6 +110,8 @@ test('held payment requires an attributed analyst approval and linked reversal',
   await page.reload();
   await page.getByRole('button', {name:'Retry operation safely'}).click();
   await expect(page.getByRole('article', {name:'Transfer receipt'}).getByText('Posted', {exact:true})).toBeVisible();
+  await expect(page.getByRole('article', {name:'Transfer receipt'})).toContainText('sam');
+  await expect(page.getByRole('heading', {name:'Ledger entries'})).toBeVisible();
   await page.getByRole('button', {name:'Reverse transfer', exact:true}).click();
   await page.getByRole('button', {name:'Confirm full reversal'}).click();
   await expect(page.getByText(`Corrects transfer ${reference.slice(3)}`)).toBeVisible();
