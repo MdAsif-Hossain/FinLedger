@@ -27,6 +27,10 @@ test('lost committed response survives reload and safely returns the original re
   expect((await retry).headers()['idempotency-key']).toBe(originalKey);
   await expect(page.getByText(`FL-${committedId}`, {exact:true})).toBeVisible();
   await expect(page.getByText('This transfer was already recorded. No additional money moved.')).toBeVisible();
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', {name:'Copy reference'}).click();
+  await expect(page.getByText('Copied', {exact:true})).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`FL-${committedId}`);
   expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
   await page.reload();
   await expect(page.locator('article .reference')).toHaveText(`FL-${committedId}`);

@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Workspace } from './Workspace';
 
-export function App() { return <Workspace/>; }
+export function App() {
+  const [showReadiness, setShowReadiness] = useState(false);
+  return <>{showReadiness ? <Readiness/> : <Workspace/>}<footer><button onClick={() => setShowReadiness(value => !value)}>{showReadiness ? 'Back to workspace' : 'Service status'}</button></footer></>;
+}
 
 export function Readiness() {
   const [status, setStatus] = useState<'loading' | 'UP' | 'DOWN'>('loading');

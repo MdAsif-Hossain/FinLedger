@@ -1,6 +1,14 @@
 import { expect, test } from '../../web/node_modules/@playwright/test';
 import AxeBuilder from '../../web/node_modules/@axe-core/playwright';
 
+test('service status displays database readiness and returns to sign-in', async ({page}) => {
+  await page.goto('/');
+  await page.getByRole('button', {name:'Service status'}).click();
+  await expect(page.getByText('Ready · database connected')).toBeVisible();
+  await page.getByRole('button', {name:'Back to workspace'}).click();
+  await expect(page.getByRole('heading', {name:'Sign in to FinLedger'})).toBeVisible();
+});
+
 test('an invalidated analyst session clears the operations workspace', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Demo user').selectOption('sam');
