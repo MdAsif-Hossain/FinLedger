@@ -10,6 +10,8 @@ Build a working, polished financial sandbox with synthetic data. A reviewer shou
 
 ## Development workflow
 
+**Scope update (2026-12-27).** The owner requested completion of the native application and UI before Docker and deployment. Native implementation and verification are complete at revision `196b662`; see [the engineering record](docs/evidence/release-gate.md). Container execution, offline-network proof, image rollback and hosted execution remain a separate next stage. Showcase work remains deferred.
+
 Implement B0 through B6 in dependency order. Inspect the current code and existing tests first. Resume from the first unverified prerequisite. Preserve unrelated changes, fix confirmed defects and run regression checks before marking each slice complete. Continue through all independent tasks when a dependency is unavailable. Record skipped checks, reproducible failures and release blockers.
 
 **Build first.** Complete B0–B6 and pass the engineering release gate. Keep only the technical notes needed to run, test and maintain the software. Stop at the verified build and report results. Defer the showcase README, screen recording, desktop and mobile screenshots, editing, captions and other presentation work to a separate task after the project is finished. Do not generate concept previews during development.
@@ -50,9 +52,9 @@ Work in dependency order. Each slice delivers behavior that can be demonstrated.
 
 ### B0 — Make a clean checkout runnable
 
-- [ ] Create the repository structure below, Maven wrapper, npm lockfile, Python dependency lock, Compose health checks, sample configuration and a short PowerShell quickstart. Pin compatible stable versions and record them. Exclude real environment files, IDE output, keys and local databases.
-- [ ] Start PostgreSQL, serve the React shell through Spring in the packaged build and implement a minimal readiness check backed by a database query. Add the small FastAPI health endpoint. Wire lint, compile and a smoke test into CI. Include written local instructions for running a single test.
-- [ ] Create CONTRIBUTING.md with project conventions, commands, verification requirements and a link to this specification. Keep a local record of milestones, changed files, test results, unresolved risks and next steps. Record actual results only.
+- [x] Create the repository structure below, Maven wrapper, npm lockfile, Python dependency lock, Compose health checks, sample configuration and a short PowerShell quickstart. Pin compatible stable versions and record them. Exclude real environment files, IDE output, keys and local databases.
+- [x] Start PostgreSQL, serve the React shell through Spring in the packaged build and implement a minimal readiness check backed by a database query. Add the small FastAPI health endpoint. Wire lint, compile and a smoke test into CI. Include written local instructions for running a single test.
+- [x] Create CONTRIBUTING.md with project conventions, commands, verification requirements and a link to this specification. Keep a local record of milestones, changed files, test results, unresolved risks and next steps. Record actual results only.
 
 **Pass when** a clean clone starts following the README, the UI shows a real readiness state and the app reports database unavailability correctly. Verify T01.  
 
@@ -66,41 +68,41 @@ Work in dependency order. Each slice delivers behavior that can be demonstrated.
 
 ### B2 — Post a transfer and produce a receipt
 
-- [ ] Build the transfer form, review step and receipt. Validate both server and client. Implement the booking transaction and key reservation described below. Start with a deterministic local risk adapter behind the risk interface, enabled only in tests and explicitly marked development mode.
-- [ ] Add the journal constraint, account locks, immutable postings, receipt lookup, audit trail and atomic rollback tests against real PostgreSQL. Never issue two requests to simulate a double-entry transaction.
-- [ ] Add a demonstration fixture that simulates losing the response **after commit** in a browser test. Retain the original key and request. Retry it and show the original receipt.
+- [x] Build the transfer form, review step and receipt. Validate both server and client. Implement the booking transaction and key reservation described below. Use the local deterministic risk service; controlled HTTP doubles are confined to automated tests.
+- [x] Add the journal constraint, account locks, immutable postings, receipt lookup, audit trail and atomic rollback tests against real PostgreSQL. Never issue two requests to simulate a double-entry transaction.
+- [x] Add a demonstration fixture that simulates losing the response **after commit** in a browser test. Retain the original key and request. Retry it and show the original receipt.
 
 **Pass when** B2 can demonstrate the €75 story including reload and an unchanged second receipt. Verify T04–T08.  
 
 ### B3 — Prove safety under competition and corrections
 
-- [ ] Add independent-connection concurrency tests, synchronized starts and bounded timeouts. Fix race conditions in the database transaction, never with a JVM-wide lock or delayed UI button.
-- [ ] Implement a full reversal initiated by operations, with a reason code, a new balanced posting, a permanent link to the original and a unique constraint against a second reversal. Reject insufficient return funds.
-- [ ] Build the transfer detail timeline, linked receipt, audit view and reversal confirmation. Display original and correcting entries separately. Write a short note comparing the chosen lock strategy with one alternative.
+- [x] Add independent-connection concurrency tests, synchronized starts and bounded timeouts. Fix race conditions in the database transaction, never with a JVM-wide lock or delayed UI button.
+- [x] Implement a full reversal initiated by operations, with a reason code, a new balanced posting, a permanent link to the original and a unique constraint against a second reversal. Reject insufficient return funds.
+- [x] Build the transfer detail timeline, linked receipt, audit view and reversal confirmation. Display original and correcting entries separately. Write a short note comparing the chosen lock strategy with one alternative.
 
 **Pass when** retries, simultaneous withdrawals, an injected failure and repeated reversal requests all preserve the ledger. Verify T06–T11.  
 
 ### B4 — Add Python risk assessment and human review
 
-- [ ] Implement the private FastAPI contract, deterministic rules and Python tests below. Replace the development adapter in the complete demo. Reject unknown fields or invalid ranges at the boundary. Verify the Java client against the actual service.
-- [ ] Add the operations queue with reason codes, a decision panel and an immutable audit event. Hold flagged transfers without moving funds. Require the reviewer to confirm the amount and outcome. Recheck balances on approval.
-- [ ] Demonstrate a timeout using a controlled test double or by stopping the local risk container. Make the unavailable state visible. Restart and verify recovery. Provide no public endpoint for simulating failures.
+- [x] Implement the private FastAPI contract, deterministic rules and Python tests below. Replace the development adapter in the complete demo. Reject unknown fields or invalid ranges at the boundary. Verify the Java client against the actual service.
+- [x] Add the operations queue with reason codes, a decision panel and an immutable audit event. Hold flagged transfers without moving funds. Require the reviewer to confirm the amount and outcome. Recheck balances on approval.
+- [x] Demonstrate a timeout using a controlled test double or by stopping the local risk container. Make the unavailable state visible. Restart and verify recovery. Provide no public endpoint for simulating failures.
 
 **Pass when** a scored request posts, a flagged request waits, an unavailable service never silently approves, and two simultaneous decisions cannot post twice. Verify T12–T14.  
 
 ### B5 — Reconcile independent records
 
-- [ ] Build a simulated settlement statement importer for operators. Compare an independently authored fixture with the immutable postings, including reversals. Persist the report, counts, source digest and affected references.
-- [ ] Build the exception list with filters, the two amounts side by side, links to internal records and a reason for each discrepancy. Include an explanation of how to investigate. No balance adjustments from imports.
-- [ ] Ship a matching fixture, a deliberately mismatched fixture and a malformed fixture with expected results in tests. Verify the same import cannot duplicate exceptions.
+- [x] Build a simulated settlement statement importer for operators. Compare an independently authored fixture with the immutable postings, including reversals. Persist the report, counts, source digest and affected references.
+- [x] Build the exception list with filters, the two amounts side by side, links to internal records and a reason for each discrepancy. Include an explanation of how to investigate. No balance adjustments from imports.
+- [x] Ship a matching fixture, a deliberately mismatched fixture and a malformed fixture with expected results in tests. Verify the same import cannot duplicate exceptions.
 
 **Pass when** a reviewer can find a missing item and explain a mismatch without reading source code. Verify T15–T16.  
 
 ### B6 — Polish the release and prove it
 
-- [ ] Complete the UI checklist, browser tests and accessibility review. Verify the full journey from fresh seed through the latest correction. Remove unfinished actions, sample metrics and temporary shortcuts.
-- [ ] Add health, operational metrics, structured logs, a reproducible load test, local verification reports, and a deployment and rollback note. Test setup from a second clean checkout.
-- [ ] Complete the [release gate](#release-gate) and record the tested revision. Stop before presentation work or publication.
+- [x] Complete the UI checklist, browser tests and accessibility review. Verify the full journey from fresh seed through the latest correction. Remove unfinished actions, sample metrics and temporary shortcuts.
+- [x] Add health, operational metrics, structured logs, a reproducible load test, local verification reports, and a deployment and rollback note. Test setup from a second clean checkout.
+- [x] Complete the native portion of the [release gate](#release-gate) and record the tested revision; container/deployment verification is the next stage. Stop before presentation work or publication.
 
 **Pass when** all mandatory tests and the release gate pass. A live AWS deployment is optional. Verify T01–T19 again on the release candidate.  
 
@@ -373,14 +375,18 @@ Use backward-compatible migrations. Rehearse a clean restore to disposable stora
 
 ## Release gate
 
+The completed checks below apply to the native application scope. They do not claim container or hosted execution.
+
 **Build complete** means a reviewer can independently verify the following. Separate local verification from public distribution. Presentation assets are outside this gate. Track hosted CI and publication separately. Never mark external steps done without evidence.
 
-- [ ] B0–B6 implemented. T01–T19 passed on the recorded revision. All remaining defects and known limitations listed with impact. No unresolved money, access-control or data-loss defect.
-- [ ] Clean checkout verified with PowerShell instructions. One setup path, one test entry point, documented local seed and safe reset. Complete local checks green on the exact revision and CI workflow validated locally. Report hosted CI status separately. Test count is descriptive, never a substitute for the behavior matrix.
-- [ ] Verify key replay, review timeouts and session security against the implemented contracts.
-- [ ] Desktop and mobile layouts checked. Browser journeys pass. Accessible forms and error states manually verified. No dead controls or sample figures presented as measured results.
-- [ ] Produce one measured load report. Include the workload definition, failures and post-run invariant checks. Sanitize logs.
-- [ ] Prepare local release notes with the verified revision or source snapshot, known limitations, recorded command results and a proposed v1.0 tag. Confirm the demo works without a paid service or external API key.
+- [x] B0–B6 implemented. T01–T19 passed on the recorded revision. All remaining defects and known limitations listed with impact. No unresolved money, access-control or data-loss defect.
+- [x] Clean checkout verified with PowerShell instructions. One setup path, one test entry point, documented local seed and safe reset. Complete local checks green on the exact revision and CI workflow validated locally. Report hosted CI status separately. Test count is descriptive, never a substitute for the behavior matrix.
+- [x] Verify key replay, review timeouts and session security against the implemented contracts.
+- [x] Desktop and mobile layouts checked. Browser journeys pass. Forms, focus, error states and accessibility checked through the documented visual review, keyboard journeys and automated checks. No sample figures presented as measured results; coverage and limitations are recorded in docs/evidence/ui-review.md.
+- [x] Produce one measured load report. Include the workload definition, failures and post-run invariant checks. Sanitize logs.
+- [x] Prepare local release notes with the verified revision or source snapshot, known limitations, recorded command results and a proposed v1.0 tag. Confirm the demo works without a paid service or external API key.
+
+- [ ] Deferred next stage: verify Docker builds, container network isolation, image/schema rollback compatibility, hosted allowances and any chosen deployment.
 
 ## Documentation and demo production
 

@@ -1,9 +1,10 @@
 # FinLedger
 
-In development: a local payment and reconciliation sandbox using **simulated EUR**.
+Native application verified: a local payment and reconciliation sandbox using **simulated EUR**.
 Transfers, safe retries, review, reversals and statement comparison are implemented.
-See [engineering verification](docs/evidence/release-gate.md) for evidence and
-remaining blockers. No production-readiness or release claim.
+See [engineering verification](docs/evidence/release-gate.md) for the tested
+revision and results. Docker and deployment are the next stage; no
+production-readiness or deployed-release claim.
 
 No paid API, cloud account, payment card or bank connection is required.
 The specification is [plan.md](plan.md). Showcase documentation and media are deferred.
