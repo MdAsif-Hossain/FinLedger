@@ -1,8 +1,17 @@
 .git
 .local
 .env
+**/.env
+**/.env.*
+**/.venv
+**/*.pem
+**/*.key
+**/*.log
+**/playwright-report
+**/test-results
 **/node_modules
 **/target
 **/dist
 **/__pycache__
 **/.pytest_cache
+**/.ruff_cache

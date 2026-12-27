@@ -53,6 +53,9 @@ separate reset script requires explicit destructive confirmation.
 ## Isolation
 
 Runtime needs only local PostgreSQL and Python. UI assets are bundled and fonts
-are system fonts. Compose uses an internal network. The host's WSL registration
-error currently blocks the container/offline run; configuration alone is not
-evidence of an executed network-isolation test.
+are system fonts. Compose uses an internal network. Run
+`./scripts/check-compose.ps1` before building; an optional `-ComposeExecutable`
+accepts a standalone Compose binary. The check does not print resolved secrets.
+The current host has no Docker engine and its WSL status probe times out;
+configuration alone is not evidence of an executed network-isolation test.
+See [container preflight evidence](evidence/container-preflight.md).

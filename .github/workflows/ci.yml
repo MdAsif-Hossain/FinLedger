@@ -52,6 +52,9 @@ jobs:
       - name: Generate disposable local configuration
         shell: pwsh
         run: ./scripts/setup-local.ps1
+      - name: Check container configuration policy
+        shell: pwsh
+        run: ./scripts/check-compose.ps1
       - name: Build and check private-network demo
         run: |
           docker compose config --quiet
